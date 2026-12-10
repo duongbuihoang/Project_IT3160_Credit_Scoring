@@ -1,0 +1,20 @@
+{
+  "best_model": "XGBoost (không xử lý)",
+  "test_metrics": {
+    "ROC-AUC": 0.8657,
+    "PR-AUC": 0.3989,
+    "KS": 0.5783,
+    "Recall@20%": 0.7294
+  },
+  "threshold": {
+    "t_approve": 0.0473,
+    "t_reject": 0.1419
+  },
+  "recall_at_threshold": 0.8331,
+  "precision_at_threshold": 0.1833,
+  "cost": {
+    "model": 53015,
+    "approve_all": 150400,
+    "reject_all": 104980
+  }
+}

@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Credit Scoring — Đánh giá rủi ro tín dụng</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --approve-bg: #dcfce7;
+      --approve-fg: #166534;
+      --review-bg: #fef3c7;
+      --review-fg: #92400e;
+      --reject-bg: #fee2e2;
+      --reject-fg: #991b1b;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 32px auto;
+      padding: 0 16px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .status-pill {
+      font-size: 0.82rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .status-pill.ok {
+      background: var(--approve-bg);
+      color: var(--approve-fg);
+    }
+
+    .status-pill.err {
+      background: var(--reject-bg);
+      color: var(--reject-fg);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 780px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.1rem;
+    }
+
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .btn-ghost {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover {
+      background: #eef2f7;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    @media (max-width: 520px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .field input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+    }
+
+    .field input:focus {
+      outline: 2px solid rgba(37, 99, 235, 0.25);
+      border-color: var(--primary);
+    }
+
+    .hint {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .btn-primary {
+      margin-top: 16px;
+      width: 100%;
+      padding: 11px 16px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: 0.03em;
+    }
+
+    .badge.APPROVE { background: var(--approve-bg); color: var(--approve-fg); }
+    .badge.REVIEW { background: var(--review-bg); color: var(--review-fg); }
+    .badge.REJECT { background: var(--reject-bg); color: var(--reject-fg); }
+
+    .pd-value {
+      font-size: 2rem;
+      font-weight: 700;
+      margin: 10px 0 6px;
+    }
+
+    .bar-bg {
+      width: 100%;
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--primary);
+      transition: width 0.25s ease;
+    }
+
+    .reasons {
+      margin: 8px 0 0;
+      padding-left: 18px;
+    }
+
+    .reasons li {
+      margin-bottom: 6px;
+      font-size: 0.92rem;
+    }
+
+    .empty-state {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .error-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--reject-bg);
+      color: var(--reject-fg);
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Đánh giá rủi ro tín dụng (Credit Scoring)</h1>
+        <p class="subtitle">Dự đoán xác suất vỡ nợ (PD) &amp; giải thích yếu tố rủi ro bằng SHAP</p>
+      </div>
+      <div id="healthPill" class="status-pill">Đang kiểm tra API...</div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Thông tin hồ sơ khách hàng</h2>
+        <div class="presets">
+          <button type="button" class="btn-ghost" onclick="applyPreset('good')">Mẫu: Hồ sơ tốt</button>
+          <button type="button" class="btn-ghost" onclick="applyPreset('review')">Mẫu: Cần xem xét</button>
+          <button type="button" class="btn-ghost" onclick="applyPreset('risky')">Mẫu: Rủi ro cao</button>
+        </div>
+
+        <form id="scoreForm">
+          <div class="form-grid">
+            <div class="field">
+              <label for="age">Tuổi</label>
+              <input id="age" type="number" min="18" max="120" value="45" required />
+            </div>
+            <div class="field">
+              <label for="monthlyIncome">Thu nhập hàng tháng</label>
+              <input id="monthlyIncome" type="number" min="0" step="any" value="8500" />
+              <div class="hint">Có thể để trống nếu không khai báo</div>
+            </div>
+            <div class="field">
+              <label for="revolvingUtilization">Tỷ lệ dùng hạn mức thẻ</label>
+              <input id="revolvingUtilization" type="number" min="0" step="0.01" value="0.72" required />
+              <div class="hint">Ví dụ: 0.35 = 35% hạn mức</div>
+            </div>
+            <div class="field">
+              <label for="debtRatio">Tỷ lệ nợ / thu nhập</label>
+              <input id="debtRatio" type="number" min="0" step="0.01" value="0.35" required />
+            </div>
+            <div class="field">
+              <label for="numberOfOpenCreditLines">Số khoản vay / thẻ đang mở</label>
+              <input id="numberOfOpenCreditLines" type="number" min="0" value="9" required />
+            </div>
+            <div class="field">
+              <label for="numberRealEstateLoans">Số khoản vay bất động sản</label>
+              <input id="numberRealEstateLoans" type="number" min="0" value="1" required />
+            </div>
+            <div class="field">
+              <label for="numberOfDependents">Số người phụ thuộc</label>
+              <input id="numberOfDependents" type="number" min="0" value="2" />
+              <div class="hint">Có thể để trống</div>
+            </div>
+            <div class="field">
+              <label for="times30to59DaysLate">Trễ hạn 30–59 ngày</label>
+              <input id="times30to59DaysLate" type="number" min="0" value="1" required />
+            </div>
+            <div class="field">
+              <label for="times60to89DaysLate">Trễ hạn 60–89 ngày</label>
+              <input id="times60to89DaysLate" type="number" min="0" value="0" required />
+            </div>
+            <div class="field">
+              <label for="times90DaysLate">Trễ hạn từ 90 ngày</label>
+              <input id="times90DaysLate" type="number" min="0" value="0" required />
+            </div>
+          </div>
+
+          <button id="submitBtn" class="btn-primary" type="submit">Chấm điểm hồ sơ</button>
+          <div id="errorBox" class="error-box" style="display: none;"></div>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2>Kết quả đánh giá</h2>
+        <div id="resultEmpty" class="empty-state">
+          Nhập thông tin bên trái hoặc chọn một hồ sơ mẫu rồi nhấn <strong>Chấm điểm hồ sơ</strong>.
+        </div>
+        <div id="resultBox" style="display: none;">
+          <span id="decisionBadge" class="badge"></span>
+          <div id="pdText" class="pd-value"></div>
+          <div class="bar-bg"><div id="pdBar" class="bar-fill" style="width: 0%;"></div></div>
+          <strong>Yếu tố rủi ro chính (SHAP):</strong>
+          <ul id="reasonsList" class="reasons"></ul>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = window.location.protocol === "file:" ? "http://127.0.0.1:8000" : "";
+
+    const PRESETS = {
+      good: {
+        age: 42, monthlyIncome: 12000, debtRatio: 0.18, revolvingUtilization: 0.12,
+        numberOfDependents: 1, numberOfOpenCreditLines: 6, numberRealEstateLoans: 1,
+        times30to59DaysLate: 0, times60to89DaysLate: 0, times90DaysLate: 0,
+      },
+      review: {
+        age: 45, monthlyIncome: 8500, debtRatio: 0.35, revolvingUtilization: 0.72,
+        numberOfDependents: 2, numberOfOpenCreditLines: 9, numberRealEstateLoans: 1,
+        times30to59DaysLate: 1, times60to89DaysLate: 0, times90DaysLate: 0,
+      },
+      risky: {
+        age: 29, monthlyIncome: 2500, debtRatio: 0.85, revolvingUtilization: 1.05,
+        numberOfDependents: 3, numberOfOpenCreditLines: 14, numberRealEstateLoans: 0,
+        times30to59DaysLate: 2, times60to89DaysLate: 1, times90DaysLate: 2,
+      },
+    };
+
+    function applyPreset(name) {
+      const p = PRESETS[name];
+      for (const [k, v] of Object.entries(p)) {
+        document.getElementById(k).value = v;
+      }
+    }
+
+    async function checkHealth() {
+      const pill = document.getElementById("healthPill");
+      try {
+        const res = await fetch(`${API_BASE}/health`);
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        pill.textContent = `API sẵn sàng (${data.modelName || "model"})`;
+        pill.className = "status-pill ok";
+      } catch {
+        pill.textContent = "Chưa kết nối được API";
+        pill.className = "status-pill err";
+      }
+    }
+
+    function readOptionalNumber(id) {
+      const raw = document.getElementById(id).value.trim();
+      return raw === "" ? null : Number(raw);
+    }
+
+    document.getElementById("scoreForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("submitBtn");
+      const errBox = document.getElementById("errorBox");
+      errBox.style.display = "none";
+      btn.disabled = true;
+      btn.textContent = "Đang chấm điểm...";
+
+      const payload = {
+        age: Number(document.getElementById("age").value),
+        monthlyIncome: readOptionalNumber("monthlyIncome"),
+        debtRatio: Number(document.getElementById("debtRatio").value),
+        revolvingUtilization: Number(document.getElementById("revolvingUtilization").value),
+        numberOfDependents: readOptionalNumber("numberOfDependents"),
+        numberOfOpenCreditLines: Number(document.getElementById("numberOfOpenCreditLines").value),
+        numberRealEstateLoans: Number(document.getElementById("numberRealEstateLoans").value),
+        times30to59DaysLate: Number(document.getElementById("times30to59DaysLate").value),
+        times60to89DaysLate: Number(document.getElementById("times60to89DaysLate").value),
+        times90DaysLate: Number(document.getElementById("times90DaysLate").value),
+      };
+
+      try {
+        const res = await fetch(`${API_BASE}/predict`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail ? JSON.stringify(data.detail) : "Lỗi gọi API");
+        }
+
+        document.getElementById("resultEmpty").style.display = "none";
+        document.getElementById("resultBox").style.display = "block";
+
+        const badge = document.getElementById("decisionBadge");
+        badge.textContent = data.decision;
+        badge.className = `badge ${data.decision}`;
+
+        const pct = (data.probabilityOfDefault * 100).toFixed(2);
+        document.getElementById("pdText").textContent = `PD: ${pct}%`;
+        document.getElementById("pdBar").style.width = `${Math.min(data.probabilityOfDefault * 100, 100)}%`;
+
+        const list = document.getElementById("reasonsList");
+        list.innerHTML = "";
+        for (const r of data.topReasons) {
+          const li = document.createElement("li");
+          li.textContent = r;
+          list.appendChild(li);
+        }
+      } catch (err) {
+        errBox.textContent = `Không thể chấm điểm: ${err.message}`;
+        errBox.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Chấm điểm hồ sơ";
+      }
+    });
+
+    checkHealth();
+  </script>
+</body>
+</html>
