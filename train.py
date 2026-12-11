@@ -20,7 +20,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
 
-from preprocessing import CleanTransformer, prepare
+from preprocessing import CleanTransformer, DomainFeatureTransformer, UncertaintyHybridEstimator, prepare
 
 SEED = 42
 TARGET = "SeriousDlqin2yrs"
@@ -150,6 +150,15 @@ def build_models() -> list[dict]:
             "name": "Stacking Ensemble (XGB+LGBM+Cat)",
             "category": "2026 Hybrid",
             "pipe": ImbPipeline([("clean", CleanTransformer()), ("clf", stack_clf)]),
+        },
+        {
+            "name": "CreditHybridNet (Custom Proposed)",
+            "category": "Custom 2026+",
+            "pipe": ImbPipeline([
+                ("clean", CleanTransformer()),
+                ("domain", DomainFeatureTransformer()),
+                ("clf", UncertaintyHybridEstimator(random_state=SEED)),
+            ]),
         },
     ]
 
@@ -281,7 +290,7 @@ def main():
         "t_reject": best_bundle["t_reject"],
         "features": features,
         "models": model_bundles,
-    }, OUT_DIR / "credit_model.pkl")
+    }, OUT_DIR / "credit_model.pkl", compress=3)
 
     (OUT_DIR / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     (OUT_DIR / "model_comparison.json").write_text(

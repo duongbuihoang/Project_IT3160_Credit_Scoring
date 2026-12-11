@@ -1,8 +1,14 @@
-"""Shared preprocessing logic for Credit Scoring training and inference."""
+"""Shared preprocessing and custom hybrid estimator for Credit Scoring."""
 
+from catboost import CatBoostClassifier
+from lightgbm import LGBMClassifier
 import numpy as np
 import pandas as pd
-from sklearn.base import BaseEstimator, TransformerMixin
+from scipy.special import logit
+from sklearn.base import BaseEstimator, ClassifierMixin, TransformerMixin, clone
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedKFold
+from xgboost import XGBClassifier
 
 LATE_COLS = [
     "NumberOfTime30-59DaysPastDueNotWorse",
@@ -45,6 +51,16 @@ LABELS_VI = {
     "TotalPastDue": "Tổng số lần trễ hạn",
     "MonthlyIncome_missing": "Không khai báo thu nhập",
     "Dependents_missing": "Không khai báo người phụ thuộc",
+    "WeightedPastDue": "Điểm trễ hạn có trọng số",
+    "AnyLate": "Có lịch sử trễ hạn",
+    "SevereLateRatio": "Tỷ lệ trễ hạn nghiêm trọng (>=90 ngày)",
+    "MonthlyDebt": "Ước tính tiền trả nợ hàng tháng",
+    "DisposableIncomePerPerson": "Thu nhập khả dụng / người phụ thuộc",
+    "UtilizationPerLine": "Mức sử dụng thẻ / số khoản vay",
+    "RealEstateRatio": "Tỷ lệ khoản vay bất động sản",
+    "Util_x_WeightedLate": "Tương tác hạn mức thẻ x trễ hạn",
+    "LogMonthlyIncome": "Log thu nhập hàng tháng",
+    "LogDebtRatio": "Log tỷ lệ nợ/thu nhập",
 }
 
 
@@ -99,10 +115,133 @@ class CleanTransformer(BaseEstimator, TransformerMixin):
         return X
 
 
-def transform_only(pipe, X_raw: pd.DataFrame, features: list[str]) -> pd.DataFrame:
+class DomainFeatureTransformer(BaseEstimator, TransformerMixin):
+    """Generate financial domain features from cleaned credit attributes."""
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        df = pd.DataFrame(X).copy()
+        l30 = df["NumberOfTime30-59DaysPastDueNotWorse"]
+        l60 = df["NumberOfTime60-89DaysPastDueNotWorse"]
+        l90 = df["NumberOfTimes90DaysLate"]
+        income = np.maximum(df["MonthlyIncome"], 0.0)
+        debt_ratio = np.maximum(df["DebtRatio"], 0.0)
+        util = np.maximum(df["RevolvingUtilizationOfUnsecuredLines"], 0.0)
+        open_lines = np.maximum(df["NumberOfOpenCreditLinesAndLoans"], 0.0)
+        deps = np.maximum(df["NumberOfDependents"], 0.0)
+
+        df["WeightedPastDue"] = 1.0 * l30 + 3.0 * l60 + 6.0 * l90
+        df["DisposableIncomePerPerson"] = (
+            income * np.clip(1.0 - np.minimum(debt_ratio, 1.5), 0.0, 1.0)
+        ) / (deps + 1.0)
+        df["UtilizationPerLine"] = util / (open_lines + 1.0)
+        return df
+
+
+class UncertaintyHybridEstimator(BaseEstimator, ClassifierMixin):
+    """Logit-space OOF hybrid combining tuned XGBoost, LightGBM, and CatBoost."""
+
+    def __init__(self, random_state: int = 42):
+        self.random_state = random_state
+
+    def _make_base_models(self):
+        rs = self.random_state
+        return [
+            (
+                "xgb",
+                XGBClassifier(
+                    n_estimators=650,
+                    learning_rate=0.02,
+                    max_depth=5,
+                    min_child_weight=5,
+                    subsample=0.8,
+                    colsample_bytree=0.7,
+                    eval_metric="aucpr",
+                    tree_method="hist",
+                    n_jobs=-1,
+                    random_state=rs,
+                ),
+            ),
+            (
+                "lgbm",
+                LGBMClassifier(
+                    n_estimators=650,
+                    learning_rate=0.02,
+                    num_leaves=31,
+                    min_child_samples=40,
+                    subsample=0.8,
+                    subsample_freq=1,
+                    colsample_bytree=0.75,
+                    n_jobs=-1,
+                    random_state=rs,
+                    verbose=-1,
+                ),
+            ),
+            (
+                "cat",
+                CatBoostClassifier(
+                    iterations=700,
+                    learning_rate=0.03,
+                    depth=6,
+                    random_seed=rs,
+                    verbose=0,
+                ),
+            ),
+        ]
+
+    @staticmethod
+    def _meta_features(probs_matrix: np.ndarray) -> np.ndarray:
+        clipped = np.clip(probs_matrix, 1e-5, 1.0 - 1e-5)
+        logits = logit(clipped)
+        std_logit = logits.std(axis=1, keepdims=True)
+        return np.hstack([logits, std_logit])
+
+    def fit(self, X, y):
+        X_df = pd.DataFrame(X)
+        y_arr = np.asarray(y)
+        self.classes_ = np.unique(y_arr)
+        base_specs = self._make_base_models()
+        n_models = len(base_specs)
+        oof_probs = np.zeros((len(X_df), n_models), dtype=float)
+
+        skf = StratifiedKFold(n_splits=3, shuffle=True, random_state=self.random_state)
+        for tr_idx, va_idx in skf.split(X_df, y_arr):
+            X_tr, y_tr = X_df.iloc[tr_idx], y_arr[tr_idx]
+            X_va = X_df.iloc[va_idx]
+            for m_idx, (_, est) in enumerate(base_specs):
+                cloned = clone(est)
+                cloned.fit(X_tr, y_tr)
+                oof_probs[va_idx, m_idx] = cloned.predict_proba(X_va)[:, 1]
+
+        self.meta_ = LogisticRegression(C=1.0, max_iter=1000)
+        self.meta_.fit(self._meta_features(oof_probs), y_arr)
+
+        self.estimators_ = {}
+        for name, est in base_specs:
+            fitted = clone(est)
+            fitted.fit(X_df, y_arr)
+            self.estimators_[name] = fitted
+
+        self.named_estimators_ = self.estimators_
+        return self
+
+    def predict_proba(self, X):
+        X_df = pd.DataFrame(X)
+        probs = np.column_stack([est.predict_proba(X_df)[:, 1] for est in self.estimators_.values()])
+        return self.meta_.predict_proba(self._meta_features(probs))
+
+    def predict(self, X):
+        return (self.predict_proba(X)[:, 1] >= 0.5).astype(int)
+
+
+def transform_only(pipe, X_raw: pd.DataFrame, features: list[str] | None = None) -> pd.DataFrame:
     """Run pipeline preprocessing steps (excluding SMOTE and final estimator)."""
     Xt = X_raw
     for _, step in pipe.steps[:-1]:
         if hasattr(step, "transform"):
             Xt = step.transform(Xt)
+    if isinstance(Xt, pd.DataFrame):
+        return Xt
     return pd.DataFrame(np.asarray(Xt), columns=features)

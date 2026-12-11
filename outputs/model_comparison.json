@@ -28,7 +28,7 @@
       "recall_at_threshold": 0.8271,
       "precision_at_threshold": 0.1865,
       "cost": 53140,
-      "train_sec": 11.2,
+      "train_sec": 15.0,
       "t_approve": 0.0448,
       "t_reject": 0.1344
     },
@@ -43,9 +43,24 @@
       "recall_at_threshold": 0.8517,
       "precision_at_threshold": 0.1725,
       "cost": 53025,
-      "train_sec": 41.7,
+      "train_sec": 46.5,
       "t_approve": 0.0473,
       "t_reject": 0.1419
+    },
+    {
+      "model": "CreditHybridNet (Custom Proposed)",
+      "category": "Custom 2026+",
+      "val_pr_auc": 0.3999,
+      "roc_auc": 0.8661,
+      "pr_auc": 0.4019,
+      "ks": 0.5755,
+      "recall_at_20": 0.7347,
+      "recall_at_threshold": 0.8191,
+      "precision_at_threshold": 0.1912,
+      "cost": 53255,
+      "train_sec": 81.5,
+      "t_approve": 0.0448,
+      "t_reject": 0.1344
     },
     {
       "model": "LightGBM (2026 Benchmark)",
@@ -58,7 +73,7 @@
       "recall_at_threshold": 0.8398,
       "precision_at_threshold": 0.1834,
       "cost": 52215,
-      "train_sec": 3.7,
+      "train_sec": 3.8,
       "t_approve": 0.0398,
       "t_reject": 0.1195
     },
@@ -73,7 +88,7 @@
       "recall_at_threshold": 0.8331,
       "precision_at_threshold": 0.1833,
       "cost": 53015,
-      "train_sec": 5.0,
+      "train_sec": 7.6,
       "t_approve": 0.0473,
       "t_reject": 0.1419
     },
@@ -88,7 +103,7 @@
       "recall_at_threshold": 0.8172,
       "precision_at_threshold": 0.1835,
       "cost": 54835,
-      "train_sec": 8.6,
+      "train_sec": 9.6,
       "t_approve": 0.0473,
       "t_reject": 0.1419
     },
@@ -103,7 +118,7 @@
       "recall_at_threshold": 0.8451,
       "precision_at_threshold": 0.1545,
       "cost": 58065,
-      "train_sec": 0.1,
+      "train_sec": 0.3,
       "t_approve": 0.0299,
       "t_reject": 0.0896
     },
@@ -118,7 +133,7 @@
       "recall_at_threshold": 0.8238,
       "precision_at_threshold": 0.1751,
       "cost": 55690,
-      "train_sec": 0.3,
+      "train_sec": 0.4,
       "t_approve": 0.0448,
       "t_reject": 0.1344
     }

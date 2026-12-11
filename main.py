@@ -45,10 +45,26 @@ def _init_db(db_path: Path) -> None:
                 total_past_due INTEGER NOT NULL,
                 probability_of_default REAL NOT NULL,
                 decision TEXT NOT NULL,
-                top_reasons TEXT NOT NULL
+                top_reasons TEXT NOT NULL,
+                review_status TEXT NOT NULL DEFAULT 'AUTO_DECIDED',
+                reviewed_by TEXT,
+                review_note TEXT,
+                reviewed_at TEXT
             )
             """
         )
+        existing_cols = {
+            row[1] for row in conn.execute("PRAGMA table_info(scoring_history)").fetchall()
+        }
+        migrations = [
+            ("review_status", "TEXT NOT NULL DEFAULT 'AUTO_DECIDED'"),
+            ("reviewed_by", "TEXT"),
+            ("review_note", "TEXT"),
+            ("reviewed_at", "TEXT"),
+        ]
+        for col_name, col_def in migrations:
+            if col_name not in existing_cols:
+                conn.execute(f"ALTER TABLE scoring_history ADD COLUMN {col_name} {col_def}")
         conn.commit()
 
 
@@ -151,10 +167,18 @@ class CreditApplication(BaseModel):
 
 
 class PredictionResponse(BaseModel):
+    id: int
     modelName: str
     probabilityOfDefault: float
     decision: Literal["APPROVE", "REVIEW", "REJECT"]
+    reviewStatus: str
     topReasons: list[str]
+
+
+class ReviewDecisionRequest(BaseModel):
+    action: Literal["APPROVED_MANUAL", "REJECTED_MANUAL"]
+    reviewedBy: str = Field("Cán bộ tín dụng", min_length=1, max_length=80)
+    note: Optional[str] = Field("", max_length=300)
 
 
 @app.get("/", include_in_schema=False)
@@ -191,6 +215,26 @@ def comparison():
     return json.loads(COMPARISON_PATH.read_text(encoding="utf-8"))
 
 
+def _row_to_dict(r: sqlite3.Row) -> dict:
+    return {
+        "id": r["id"],
+        "createdAt": r["created_at"],
+        "modelName": r["model_name"],
+        "age": r["age"],
+        "monthlyIncome": r["monthly_income"],
+        "debtRatio": r["debt_ratio"],
+        "revolvingUtilization": r["revolving_utilization"],
+        "totalPastDue": r["total_past_due"],
+        "probabilityOfDefault": r["probability_of_default"],
+        "decision": r["decision"],
+        "topReasons": json.loads(r["top_reasons"]),
+        "reviewStatus": r["review_status"],
+        "reviewedBy": r["reviewed_by"],
+        "reviewNote": r["review_note"],
+        "reviewedAt": r["reviewed_at"],
+    }
+
+
 @app.get("/history")
 def get_history(limit: int = Query(20, ge=1, le=100)):
     with sqlite3.connect(HISTORY_DB_PATH) as conn:
@@ -199,22 +243,41 @@ def get_history(limit: int = Query(20, ge=1, le=100)):
             "SELECT * FROM scoring_history ORDER BY id DESC LIMIT ?",
             (limit,),
         ).fetchall()
-    return [
-        {
-            "id": r["id"],
-            "createdAt": r["created_at"],
-            "modelName": r["model_name"],
-            "age": r["age"],
-            "monthlyIncome": r["monthly_income"],
-            "debtRatio": r["debt_ratio"],
-            "revolvingUtilization": r["revolving_utilization"],
-            "totalPastDue": r["total_past_due"],
-            "probabilityOfDefault": r["probability_of_default"],
-            "decision": r["decision"],
-            "topReasons": json.loads(r["top_reasons"]),
-        }
-        for r in rows
-    ]
+    return [_row_to_dict(r) for r in rows]
+
+
+@app.get("/reviews")
+def get_pending_reviews():
+    with sqlite3.connect(HISTORY_DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            "SELECT * FROM scoring_history WHERE review_status = 'PENDING_REVIEW' ORDER BY id DESC"
+        ).fetchall()
+    return [_row_to_dict(r) for r in rows]
+
+
+@app.post("/reviews/{record_id}")
+def submit_review(record_id: int, body: ReviewDecisionRequest):
+    reviewed_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    with sqlite3.connect(HISTORY_DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        existing = conn.execute(
+            "SELECT id, review_status FROM scoring_history WHERE id = ?",
+            (record_id,),
+        ).fetchone()
+        if existing is None:
+            raise HTTPException(status_code=404, detail=f"Record #{record_id} not found.")
+        conn.execute(
+            """
+            UPDATE scoring_history
+            SET review_status = ?, reviewed_by = ?, review_note = ?, reviewed_at = ?
+            WHERE id = ?
+            """,
+            (body.action, body.reviewedBy.strip(), (body.note or "").strip(), reviewed_at, record_id),
+        )
+        conn.commit()
+        updated = conn.execute("SELECT * FROM scoring_history WHERE id = ?", (record_id,)).fetchone()
+    return _row_to_dict(updated)
 
 
 @app.delete("/history")
@@ -258,10 +321,11 @@ def predict(payload: CreditApplication):
     Xt = transform_only(pipeline, raw, features)
     sv = _shap_values_for_row(explainer_entry, Xt)
     if sv is not None:
-        shown = pipeline.named_steps["clean"].transform(raw).iloc[0]
+        xt_cols = list(Xt.columns)
+        shown_row = Xt.iloc[0]
         top_idx = [i for i in np.argsort(-sv)[:3] if sv[i] > 0]
         reasons = [
-            f"{LABELS_VI.get(features[i], features[i])}: {round(float(shown[features[i]]), 2):g}"
+            f"{LABELS_VI.get(xt_cols[i], xt_cols[i])}: {round(float(shown_row[xt_cols[i]]), 2):g}"
             for i in top_idx
         ]
 
@@ -270,15 +334,16 @@ def predict(payload: CreditApplication):
     total_past_due = (
         payload.times30to59DaysLate + payload.times60to89DaysLate + payload.times90DaysLate
     )
+    review_status = "PENDING_REVIEW" if decision == "REVIEW" else "AUTO_DECIDED"
 
     with sqlite3.connect(HISTORY_DB_PATH) as conn:
-        conn.execute(
+        cur = conn.execute(
             """
             INSERT INTO scoring_history (
                 created_at, model_name, age, monthly_income, debt_ratio,
                 revolving_utilization, total_past_due, probability_of_default,
-                decision, top_reasons
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                decision, top_reasons, review_status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -291,13 +356,17 @@ def predict(payload: CreditApplication):
                 pd_rounded,
                 decision,
                 json.dumps(final_reasons, ensure_ascii=False),
+                review_status,
             ),
         )
+        record_id = int(cur.lastrowid)
         conn.commit()
 
     return PredictionResponse(
+        id=record_id,
         modelName=selected_name,
         probabilityOfDefault=pd_rounded,
         decision=decision,
+        reviewStatus=review_status,
         topReasons=final_reasons,
     )

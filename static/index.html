@@ -206,6 +206,24 @@
       font-size: 0.88rem;
     }
 
+    .btn-approve, .btn-reject {
+      border: none;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-approve { background: var(--approve-bg); color: var(--approve-fg); }
+    .btn-reject { background: var(--reject-bg); color: var(--reject-fg); }
+    .inline-input {
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.82rem;
+      width: 140px;
+    }
+
     .table-wrap { overflow-x: auto; }
     table {
       width: 100%;
@@ -338,6 +356,34 @@
 
     <section class="card">
       <div class="card-header">
+        <h2>Hàng chờ thẩm định (REVIEW)</h2>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <input id="reviewerInput" class="inline-input" type="text" value="Cán bộ tín dụng" placeholder="Tên cán bộ" />
+          <span id="pendingCount" class="tag">0 hồ sơ</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Thời gian</th>
+              <th>Tuổi / Thu nhập</th>
+              <th>PD</th>
+              <th>Lý do rủi ro (SHAP)</th>
+              <th>Ghi chú thẩm định</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="reviewBody">
+            <tr><td colspan="7" class="empty-state">Đang tải hàng chờ...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
         <h2>Lịch sử chấm điểm gần đây (SQLite)</h2>
         <button type="button" class="btn-ghost" onclick="clearHistory()">Xóa lịch sử</button>
       </div>
@@ -351,12 +397,13 @@
               <th>Thu nhập</th>
               <th>Tổng trễ hạn</th>
               <th>PD</th>
-              <th>Quyết định</th>
+              <th>AI quyết định</th>
+              <th>Trạng thái cuối</th>
               <th>Lý do chính</th>
             </tr>
           </thead>
           <tbody id="historyBody">
-            <tr><td colspan="8" class="empty-state">Đang tải lịch sử...</td></tr>
+            <tr><td colspan="9" class="empty-state">Đang tải lịch sử...</td></tr>
           </tbody>
         </table>
       </div>
@@ -442,13 +489,63 @@
       }
     }
 
+    function formatReviewStatus(r) {
+      if (r.reviewStatus === "PENDING_REVIEW") return '<span class="badge REVIEW">Chờ thẩm định</span>';
+      if (r.reviewStatus === "APPROVED_MANUAL") return `<span class="badge APPROVE">Đã duyệt (${r.reviewedBy || "CBTD"})</span>`;
+      if (r.reviewStatus === "REJECTED_MANUAL") return `<span class="badge REJECT">Từ chối (${r.reviewedBy || "CBTD"})</span>`;
+      return '<span class="tag">Tự động</span>';
+    }
+
+    async function loadReviews() {
+      const body = document.getElementById("reviewBody");
+      const countEl = document.getElementById("pendingCount");
+      try {
+        const res = await fetch(`${API_BASE}/reviews`);
+        const rows = await res.json();
+        countEl.textContent = `${rows.length} hồ sơ`;
+        if (!rows.length) {
+          body.innerHTML = `<tr><td colspan="7" class="empty-state">Không có hồ sơ nào đang chờ thẩm định.</td></tr>`;
+          return;
+        }
+        body.innerHTML = rows.map(r => `
+          <tr>
+            <td>#${r.id}</td>
+            <td>${r.createdAt}</td>
+            <td>${r.age} tuổi / ${r.monthlyIncome ?? "—"}</td>
+            <td><strong>${(r.probabilityOfDefault * 100).toFixed(2)}%</strong></td>
+            <td class="wrap">${(r.topReasons || []).join("; ")}</td>
+            <td><input id="note-${r.id}" class="inline-input" type="text" placeholder="Ghi chú..." /></td>
+            <td>
+              <div style="display: flex; gap: 6px;">
+                <button type="button" class="btn-approve" onclick="submitReview(${r.id}, 'APPROVED_MANUAL')">Duyệt</button>
+                <button type="button" class="btn-reject" onclick="submitReview(${r.id}, 'REJECTED_MANUAL')">Từ chối</button>
+              </div>
+            </td>
+          </tr>
+        `).join("");
+      } catch {
+        body.innerHTML = `<tr><td colspan="7" class="empty-state">Không tải được hàng chờ.</td></tr>`;
+      }
+    }
+
+    async function submitReview(id, action) {
+      const reviewedBy = document.getElementById("reviewerInput").value.trim() || "Cán bộ tín dụng";
+      const note = document.getElementById(`note-${id}`).value.trim();
+      await fetch(`${API_BASE}/reviews/${id}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, reviewedBy, note }),
+      });
+      await Promise.all([loadReviews(), loadHistory()]);
+    }
+
     async function loadHistory() {
       const body = document.getElementById("historyBody");
       try {
         const res = await fetch(`${API_BASE}/history?limit=15`);
         const rows = await res.json();
         if (!rows.length) {
-          body.innerHTML = `<tr><td colspan="8" class="empty-state">Chưa có lịch sử chấm điểm nào.</td></tr>`;
+          body.innerHTML = `<tr><td colspan="9" class="empty-state">Chưa có lịch sử chấm điểm nào.</td></tr>`;
           return;
         }
         body.innerHTML = rows.map(r => `
@@ -460,17 +557,18 @@
             <td>${r.totalPastDue}</td>
             <td><strong>${(r.probabilityOfDefault * 100).toFixed(2)}%</strong></td>
             <td><span class="badge ${r.decision}">${r.decision}</span></td>
+            <td>${formatReviewStatus(r)}</td>
             <td class="wrap">${(r.topReasons || []).join("; ")}</td>
           </tr>
         `).join("");
       } catch {
-        body.innerHTML = `<tr><td colspan="8" class="empty-state">Không tải được lịch sử.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="9" class="empty-state">Không tải được lịch sử.</td></tr>`;
       }
     }
 
     async function clearHistory() {
       await fetch(`${API_BASE}/history`, { method: "DELETE" });
-      await loadHistory();
+      await Promise.all([loadReviews(), loadHistory()]);
     }
 
     async function loadComparison() {
@@ -568,7 +666,7 @@
           list.appendChild(li);
         }
 
-        await loadHistory();
+        await Promise.all([loadReviews(), loadHistory()]);
       } catch (err) {
         errBox.textContent = `Không thể chấm điểm: ${err.message}`;
         errBox.style.display = "block";
@@ -579,6 +677,7 @@
     });
 
     checkHealth();
+    loadReviews();
     loadHistory();
     loadComparison();
   </script>

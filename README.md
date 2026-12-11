@@ -1,50 +1,34 @@
-# Credit Scoring API
+# Credit Scoring — Đánh giá rủi ro tín dụng (IT3160)
 
-Dự án chấm điểm tín dụng (dự đoán xác suất vỡ nợ — PD) sử dụng bộ dữ liệu *Give Me Some Credit*, đóng gói thành REST API bằng FastAPI.
+Ứng dụng Web & REST API chấm điểm tín dụng (dự đoán xác suất vỡ nợ — PD) trên bộ dữ liệu *Give Me Some Credit*, đối chứng các mô hình Baseline truyền thống với nhóm SOTA 2026 (`LightGBM`, `CatBoost`, `Stacking Ensemble`) và mô hình đề xuất **`CreditHybridNet`**.
 
-## Cấu trúc thư mục
+## Tính năng chính
+- **Chấm điểm đa mô hình**: Cho phép chọn giữa `Stacking Ensemble`, `CreditHybridNet`, `CatBoost`, `LightGBM`, `XGBoost`, `Random Forest`, `Decision Tree`, `Logistic Regression`.
+- **Giải thích minh bạch (XAI)**: TreeSHAP hiển thị top 3 yếu tố làm tăng rủi ro bằng tiếng Việt.
+- **Quy trình thẩm định `REVIEW` (Human-in-the-loop)**: Tự động đưa hồ sơ vùng xám vào hàng chờ để cán bộ tín dụng xác nhận duyệt/từ chối thủ công.
+- **Lưu lịch sử bằng SQLite**: Tự động lưu vào `outputs/history.db` (không cần cài MySQL/PostgreSQL).
+- **Bảng đối chứng Benchmark 2026 vs Baseline**: Hiển thị trực tiếp trên giao diện Web.
 
-- `credit_scoring_prjAI.ipynb`: Notebook huấn luyện, đánh giá, calibration, chọn ngưỡng theo chi phí và giải thích SHAP.
-- `preprocessing.py`: Logic tiền xử lý dùng chung (`prepare`, `CleanTransformer`, `API_TO_COL`, `LABELS_VI`).
-- `main.py`: FastAPI server cung cấp giao diện web tại `/` và các API `/health`, `/summary`, `/predict`.
-- `static/index.html`: Giao diện web đơn giản để nhập thông tin khách hàng, chấm điểm tín dụng và xem giải thích SHAP.
-- `requirements.txt`: Danh sách thư viện cần thiết.
-- `Dockerfile`: Cấu hình đóng gói container để deploy.
-- `outputs/credit_model.pkl`: File model đã xuất từ Colab (cần tải từ Colab đặt vào thư mục `outputs/`).
+## Cấu trúc dự án
+- `credit_scoring_prjAI.ipynb`: Notebook huấn luyện, EDA, calibration, tối ưu chi phí và biểu đồ SHAP.
+- `preprocessing.py`: Module tiền xử lý (`prepare`, `CleanTransformer`, `DomainFeatureTransformer`, `UncertaintyHybridEstimator`).
+- `train.py`: Script huấn luyện cả 8 mô hình, xuất `outputs/credit_model.pkl`, `outputs/summary.json`, `outputs/model_comparison.json`.
+- `main.py`: FastAPI backend (`/`, `/health`, `/predict`, `/reviews`, `/history`, `/comparison`, `/summary`).
+- `static/index.html`: Giao diện Web chấm điểm, hàng chờ `REVIEW`, lịch sử SQLite và bảng so sánh mô hình.
+- `Dockerfile` & `.dockerignore`: Đóng gói container chạy độc lập.
 
-## Chạy API ở máy local
+## Cách chạy nhanh
 
-1. Tải `credit_model.pkl` (và `summary.json` nếu muốn dùng endpoint `/summary`) từ Colab về `d:\Prj_AI\outputs\`.
-2. Cài thư viện:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Khởi động server:
-   ```bash
-   uvicorn main:app --reload
-   ```
-4. Mở trình duyệt vào `http://127.0.0.1:8000/` để dùng giao diện Web, hoặc `http://127.0.0.1:8000/docs` để test API trên Swagger UI.
-
-## Ví dụ request `POST /predict`
-
-```json
-{
-  "age": 45,
-  "monthlyIncome": 8500,
-  "debtRatio": 0.35,
-  "revolvingUtilization": 0.72,
-  "numberOfDependents": 2,
-  "numberOfOpenCreditLines": 9,
-  "numberRealEstateLoans": 1,
-  "times30to59DaysLate": 1,
-  "times60to89DaysLate": 0,
-  "times90DaysLate": 0
-}
+### Cách 1: Chạy bằng Docker (khuyên dùng)
+```powershell
+docker build -t credit-scoring-web .
+docker run -d -p 8000:8000 --restart unless-stopped -v ${PWD}/outputs:/app/outputs --name credit-app credit-scoring-web
 ```
+Mở trình duyệt tại **`http://127.0.0.1:8000/`** (Swagger API tại `http://127.0.0.1:8000/docs`).
 
-## Đóng gói bằng Docker
-
-```bash
-docker build -t credit-scoring-api .
-docker run -p 8000:8000 credit-scoring-api
+### Cách 2: Chạy trực tiếp bằng Python
+```powershell
+pip install -r requirements.txt
+python -m uvicorn main:app --reload
 ```
+*(Nếu muốn huấn luyện lại toàn bộ 8 mô hình từ `cs-training.csv.zip`, chạy `python train.py`.)*

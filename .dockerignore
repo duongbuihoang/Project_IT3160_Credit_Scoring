@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.git/
+.gitignore
+.venv/
+venv/
+cs-training.csv
+cs-training.csv.zip
+credit_scoring_prjAI.ipynb
+outputs/history.db
+outputs/credit_model_nb.pkl
+outputs/summary_nb.json
+catboost_info/
