@@ -489,10 +489,19 @@
       }
     }
 
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
     function formatReviewStatus(r) {
+      const noteHtml = r.reviewNote ? `<div class="hint">Ghi chú: ${escapeHtml(r.reviewNote)}</div>` : "";
       if (r.reviewStatus === "PENDING_REVIEW") return '<span class="badge REVIEW">Chờ thẩm định</span>';
-      if (r.reviewStatus === "APPROVED_MANUAL") return `<span class="badge APPROVE">Đã duyệt (${r.reviewedBy || "CBTD"})</span>`;
-      if (r.reviewStatus === "REJECTED_MANUAL") return `<span class="badge REJECT">Từ chối (${r.reviewedBy || "CBTD"})</span>`;
+      if (r.reviewStatus === "APPROVED_MANUAL") return `<span class="badge APPROVE">Đã duyệt (${escapeHtml(r.reviewedBy || "CBTD")})</span>${noteHtml}`;
+      if (r.reviewStatus === "REJECTED_MANUAL") return `<span class="badge REJECT">Từ chối (${escapeHtml(r.reviewedBy || "CBTD")})</span>${noteHtml}`;
       return '<span class="tag">Tự động</span>';
     }
 
