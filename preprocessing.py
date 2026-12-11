@@ -48,7 +48,11 @@ LABELS_VI = {
 }
 
 
-def prepare(d: pd.DataFrame, drop_bad_rows: bool = False) -> pd.DataFrame:
+def prepare(
+    d: pd.DataFrame,
+    drop_bad_rows: bool = False,
+    mask_error_codes: bool | None = None,
+) -> pd.DataFrame:
     """Apply deterministic cleaning rules before splitting or inference."""
     d = d.copy()
     for col in API_TO_COL.values():
@@ -58,9 +62,14 @@ def prepare(d: pd.DataFrame, drop_bad_rows: bool = False) -> pd.DataFrame:
     if drop_bad_rows:
         d = d[d["age"] >= 18]
 
+    if mask_error_codes is None:
+        mask_error_codes = drop_bad_rows
+
     for c in LATE_COLS:
-        # 96 / 98 are data-entry error codes, not actual delinquency counts.
-        d[c] = d[c].astype(float).mask(d[c] >= 90)
+        d[c] = d[c].astype(float)
+        if mask_error_codes:
+            # 96 / 98 in raw training data are data-entry error codes, not real counts.
+            d[c] = d[c].mask(d[c] >= 90)
 
     d["MonthlyIncome_missing"] = d["MonthlyIncome"].isna().astype(int)
     d["Dependents_missing"] = d["NumberOfDependents"].isna().astype(int)
