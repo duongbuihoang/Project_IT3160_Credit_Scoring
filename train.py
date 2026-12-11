@@ -1,16 +1,23 @@
-"""Train the Credit Scoring model locally using preprocessing.py and save with joblib."""
+"""Train baseline and recent 2026 SOTA models, benchmark on Test, and save bundle."""
 
 import json
 from pathlib import Path
+import time
 import zipfile
 
+from catboost import CatBoostClassifier
+from imblearn.pipeline import Pipeline as ImbPipeline
 import joblib
+from lightgbm import LGBMClassifier
 import numpy as np
 import pandas as pd
-from imblearn.pipeline import Pipeline as ImbPipeline
+from sklearn.ensemble import RandomForestClassifier, StackingClassifier
 from sklearn.isotonic import IsotonicRegression
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, confusion_matrix, roc_auc_score, roc_curve
 from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
 
 from preprocessing import CleanTransformer, prepare
@@ -54,6 +61,99 @@ def total_cost(y_true, p, t):
     return fn * COST_FN + fp * COST_FP
 
 
+def build_models() -> list[dict]:
+    xgb_clf = XGBClassifier(
+        n_estimators=600,
+        learning_rate=0.02,
+        max_depth=5,
+        min_child_weight=5,
+        subsample=0.8,
+        colsample_bytree=0.6,
+        scale_pos_weight=1,
+        eval_metric="aucpr",
+        tree_method="hist",
+        n_jobs=-1,
+        random_state=SEED,
+    )
+    lgbm_clf = LGBMClassifier(
+        n_estimators=600,
+        learning_rate=0.02,
+        num_leaves=31,
+        min_child_samples=30,
+        subsample=0.8,
+        subsample_freq=1,
+        colsample_bytree=0.7,
+        n_jobs=-1,
+        random_state=SEED,
+        verbose=-1,
+    )
+    cat_clf = CatBoostClassifier(
+        iterations=600,
+        learning_rate=0.03,
+        depth=6,
+        random_seed=SEED,
+        verbose=0,
+    )
+    stack_clf = StackingClassifier(
+        estimators=[
+            ("xgb", XGBClassifier(
+                n_estimators=400, learning_rate=0.03, max_depth=5, min_child_weight=5,
+                subsample=0.8, colsample_bytree=0.6, eval_metric="aucpr",
+                tree_method="hist", n_jobs=-1, random_state=SEED,
+            )),
+            ("lgbm", LGBMClassifier(
+                n_estimators=400, learning_rate=0.03, num_leaves=31, min_child_samples=30,
+                subsample=0.8, subsample_freq=1, colsample_bytree=0.7,
+                n_jobs=-1, random_state=SEED, verbose=-1,
+            )),
+            ("cat", CatBoostClassifier(
+                iterations=400, learning_rate=0.04, depth=6, random_seed=SEED, verbose=0,
+            )),
+        ],
+        final_estimator=LogisticRegression(max_iter=1000),
+        cv=3,
+        n_jobs=1,
+    )
+
+    return [
+        {
+            "name": "Logistic Regression (Baseline)",
+            "category": "Baseline",
+            "pipe": ImbPipeline([("clean", CleanTransformer()), ("scale", StandardScaler()), ("clf", LogisticRegression(max_iter=1000))]),
+        },
+        {
+            "name": "Decision Tree (Baseline)",
+            "category": "Baseline",
+            "pipe": ImbPipeline([("clean", CleanTransformer()), ("clf", DecisionTreeClassifier(max_depth=6, min_samples_leaf=100, class_weight="balanced", random_state=SEED))]),
+        },
+        {
+            "name": "Random Forest (Baseline)",
+            "category": "Baseline",
+            "pipe": ImbPipeline([("clean", CleanTransformer()), ("clf", RandomForestClassifier(n_estimators=200, min_samples_leaf=20, class_weight="balanced_subsample", n_jobs=-1, random_state=SEED))]),
+        },
+        {
+            "name": "XGBoost (Tuned)",
+            "category": "GBDT",
+            "pipe": ImbPipeline([("clean", CleanTransformer()), ("clf", xgb_clf)]),
+        },
+        {
+            "name": "LightGBM (2026 Benchmark)",
+            "category": "2026 SOTA",
+            "pipe": ImbPipeline([("clean", CleanTransformer()), ("clf", lgbm_clf)]),
+        },
+        {
+            "name": "CatBoost (2026 Benchmark)",
+            "category": "2026 SOTA",
+            "pipe": ImbPipeline([("clean", CleanTransformer()), ("clf", cat_clf)]),
+        },
+        {
+            "name": "Stacking Ensemble (XGB+LGBM+Cat)",
+            "category": "2026 Hybrid",
+            "pipe": ImbPipeline([("clean", CleanTransformer()), ("clf", stack_clf)]),
+        },
+    ]
+
+
 def main():
     df = prepare(load_dataset(), drop_bad_rows=True)
     X = df.drop(columns=[TARGET])
@@ -66,78 +166,129 @@ def main():
         X_tmp, y_tmp, test_size=0.50, stratify=y_tmp, random_state=SEED
     )
 
+    yv = y_val.to_numpy()
+    yt = y_test.to_numpy()
     features = CleanTransformer().fit(X_train).transform(X_train.head(5)).columns.tolist()
 
-    best_name = "XGBoost (không xử lý)"
-    pipe = ImbPipeline([
-        ("clean", CleanTransformer()),
-        ("clf", XGBClassifier(
-            n_estimators=600,
-            learning_rate=0.02,
-            max_depth=5,
-            min_child_weight=5,
-            subsample=0.8,
-            colsample_bytree=0.6,
-            scale_pos_weight=1,
-            eval_metric="aucpr",
-            tree_method="hist",
-            n_jobs=-1,
-            random_state=SEED,
-        )),
-    ])
-
-    print("Training XGBoost pipeline...")
-    pipe.fit(X_train, y_train)
-
-    yv = y_val.to_numpy()
-    p_val_raw = pipe.predict_proba(X_val)[:, 1]
-    iso = IsotonicRegression(out_of_bounds="clip", y_min=0.0, y_max=1.0).fit(p_val_raw, yv)
-    p_val = iso.predict(p_val_raw)
-
     thresholds = np.linspace(0.005, 0.5, 200)
-    costs = np.array([total_cost(yv, p_val, t) for t in thresholds])
-    t_approve = float(thresholds[costs.argmin()])
-    t_reject = min(t_approve * REVIEW_BAND, 0.99)
+    model_bundles = {}
+    comparison_rows = []
 
-    yt = y_test.to_numpy()
-    p_test_raw = pipe.predict_proba(X_test)[:, 1]
-    p_test = iso.predict(p_test_raw)
-    pred_reject = p_test >= t_approve
-    tn, fp, fn, tp = confusion_matrix(yt, pred_reject).ravel()
+    for spec in build_models():
+        name = spec["name"]
+        pipe = spec["pipe"]
+        t0 = time.time()
+        pipe.fit(X_train, y_train)
+        train_sec = round(time.time() - t0, 1)
+
+        p_val_raw = pipe.predict_proba(X_val)[:, 1]
+        val_pr_auc = float(average_precision_score(yv, p_val_raw))
+        iso = IsotonicRegression(out_of_bounds="clip", y_min=0.0, y_max=1.0).fit(p_val_raw, yv)
+        p_val = iso.predict(p_val_raw)
+
+        costs = np.array([total_cost(yv, p_val, t) for t in thresholds])
+        t_approve = float(thresholds[costs.argmin()])
+        t_reject = min(t_approve * REVIEW_BAND, 0.99)
+
+        p_test_raw = pipe.predict_proba(X_test)[:, 1]
+        p_test = iso.predict(p_test_raw)
+        pred_reject = p_test >= t_approve
+        tn, fp, fn, tp = confusion_matrix(yt, pred_reject).ravel()
+        cost_test = int(total_cost(yt, p_test, t_approve))
+
+        row = {
+            "model": name,
+            "category": spec["category"],
+            "val_pr_auc": round(val_pr_auc, 4),
+            "roc_auc": round(float(roc_auc_score(yt, p_test_raw)), 4),
+            "pr_auc": round(float(average_precision_score(yt, p_test_raw)), 4),
+            "ks": round(ks_stat(yt, p_test_raw), 4),
+            "recall_at_20": round(recall_at_top(yt, p_test_raw, 0.2), 4),
+            "recall_at_threshold": round(float(tp / (tp + fn)), 4),
+            "precision_at_threshold": round(float(tp / (tp + fp)) if (tp + fp) else 0.0, 4),
+            "cost": cost_test,
+            "train_sec": train_sec,
+            "t_approve": round(t_approve, 4),
+            "t_reject": round(t_reject, 4),
+        }
+        comparison_rows.append(row)
+        model_bundles[name] = {
+            "pipeline": pipe,
+            "calibrator": iso,
+            "t_approve": t_approve,
+            "t_reject": t_reject,
+        }
+        print(
+            f"  {name:35s} | ROC-AUC={row['roc_auc']:.4f} | PR-AUC={row['pr_auc']:.4f} "
+            f"| KS={row['ks']:.4f} | Cost={cost_test:,} ({train_sec}s)"
+        )
+
+    comparison_rows.sort(key=lambda r: r["pr_auc"], reverse=True)
+    best_row = max(comparison_rows, key=lambda r: r["val_pr_auc"])
+    best_name = best_row["model"]
+    best_bundle = model_bundles[best_name]
+
+    cost_approve_all = int(yt.sum()) * COST_FN
+    cost_reject_all = int((yt == 0).sum()) * COST_FP
 
     summary = {
         "best_model": best_name,
         "test_metrics": {
-            "ROC-AUC": round(float(roc_auc_score(yt, p_test_raw)), 4),
-            "PR-AUC": round(float(average_precision_score(yt, p_test_raw)), 4),
-            "KS": round(ks_stat(yt, p_test_raw), 4),
-            "Recall@20%": round(recall_at_top(yt, p_test_raw, 0.2), 4),
+            "ROC-AUC": best_row["roc_auc"],
+            "PR-AUC": best_row["pr_auc"],
+            "KS": best_row["ks"],
+            "Recall@20%": best_row["recall_at_20"],
         },
         "threshold": {
-            "t_approve": round(t_approve, 4),
-            "t_reject": round(t_reject, 4),
+            "t_approve": best_row["t_approve"],
+            "t_reject": best_row["t_reject"],
         },
-        "recall_at_threshold": round(float(tp / (tp + fn)), 4),
-        "precision_at_threshold": round(float(tp / (tp + fp)) if (tp + fp) else 0.0, 4),
+        "recall_at_threshold": best_row["recall_at_threshold"],
+        "precision_at_threshold": best_row["precision_at_threshold"],
         "cost": {
-            "model": int(total_cost(yt, p_test, t_approve)),
-            "approve_all": int(yt.sum()) * COST_FN,
-            "reject_all": int((yt == 0).sum()) * COST_FP,
+            "model": best_row["cost"],
+            "approve_all": cost_approve_all,
+            "reject_all": cost_reject_all,
         },
     }
 
+    comparison_payload = {
+        "best_model": best_name,
+        "baselines_cost": {
+            "approve_all": cost_approve_all,
+            "reject_all": cost_reject_all,
+        },
+        "references": [
+            {
+                "title": "Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison",
+                "venue": "arXiv:2605.18147 (May 2026)",
+                "note": "Đối chứng LightGBM, CatBoost, XGBoost và Tabular Foundation Models cho bài toán PD/LGD.",
+            },
+            {
+                "title": "Advanced User Credit Risk Prediction Model using LightGBM, XGBoost and Tabnet with SMOTEENN",
+                "venue": "arXiv:2408.03497",
+                "note": "Kết hợp LightGBM, XGBoost và kiến trúc lai cho dữ liệu mất cân bằng tín dụng.",
+            },
+        ],
+        "models": comparison_rows,
+    }
+
     joblib.dump({
-        "pipeline": pipe,
-        "calibrator": iso,
+        "pipeline": best_bundle["pipeline"],
+        "calibrator": best_bundle["calibrator"],
         "model_name": best_name,
-        "t_approve": t_approve,
-        "t_reject": t_reject,
+        "t_approve": best_bundle["t_approve"],
+        "t_reject": best_bundle["t_reject"],
         "features": features,
+        "models": model_bundles,
     }, OUT_DIR / "credit_model.pkl")
 
     (OUT_DIR / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("Saved outputs/credit_model.pkl and outputs/summary.json successfully!")
-    print(json.dumps(summary, ensure_ascii=False, indent=2))
+    (OUT_DIR / "model_comparison.json").write_text(
+        json.dumps(comparison_payload, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    print(f"\nBest model (by Val PR-AUC): {best_name}")
+    print("Saved outputs/credit_model.pkl, outputs/summary.json, outputs/model_comparison.json")
 
 
 if __name__ == "__main__":

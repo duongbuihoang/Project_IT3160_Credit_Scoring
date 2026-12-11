@@ -31,9 +31,9 @@
     }
 
     .container {
-      max-width: 960px;
-      margin: 32px auto;
-      padding: 0 16px;
+      max-width: 1080px;
+      margin: 28px auto;
+      padding: 0 16px 40px;
     }
 
     header {
@@ -45,16 +45,8 @@
       margin-bottom: 20px;
     }
 
-    h1 {
-      margin: 0;
-      font-size: 1.5rem;
-    }
-
-    .subtitle {
-      margin: 4px 0 0;
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 0.92rem; }
 
     .status-pill {
       font-size: 0.82rem;
@@ -63,25 +55,18 @@
       background: #e2e8f0;
       color: #334155;
     }
-
-    .status-pill.ok {
-      background: var(--approve-bg);
-      color: var(--approve-fg);
-    }
-
-    .status-pill.err {
-      background: var(--reject-bg);
-      color: var(--reject-fg);
-    }
+    .status-pill.ok { background: var(--approve-bg); color: var(--approve-fg); }
+    .status-pill.err { background: var(--reject-bg); color: var(--reject-fg); }
 
     .grid {
       display: grid;
       grid-template-columns: 1.3fr 1fr;
       gap: 20px;
       align-items: start;
+      margin-bottom: 20px;
     }
 
-    @media (max-width: 780px) {
+    @media (max-width: 820px) {
       .grid { grid-template-columns: 1fr; }
     }
 
@@ -91,18 +76,24 @@
       border-radius: 12px;
       padding: 20px;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      margin-bottom: 20px;
     }
 
-    .card h2 {
-      margin: 0 0 14px;
-      font-size: 1.1rem;
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
     }
+
+    .card h2 { margin: 0; font-size: 1.1rem; }
 
     .presets {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-bottom: 16px;
+      margin: 12px 0 16px;
     }
 
     .btn-ghost {
@@ -114,17 +105,13 @@
       font-size: 0.82rem;
       cursor: pointer;
     }
-
-    .btn-ghost:hover {
-      background: #eef2f7;
-    }
+    .btn-ghost:hover { background: #eef2f7; }
 
     .form-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 12px;
     }
-
     @media (max-width: 520px) {
       .form-grid { grid-template-columns: 1fr; }
     }
@@ -136,24 +123,21 @@
       margin-bottom: 4px;
     }
 
-    .field input {
+    .field input, .field select {
       width: 100%;
       padding: 8px 10px;
       border: 1px solid var(--border);
       border-radius: 8px;
-      font-size: 0.95rem;
+      font-size: 0.94rem;
+      background: #fff;
     }
 
-    .field input:focus {
+    .field input:focus, .field select:focus {
       outline: 2px solid rgba(37, 99, 235, 0.25);
       border-color: var(--primary);
     }
 
-    .hint {
-      font-size: 0.75rem;
-      color: var(--muted);
-      margin-top: 2px;
-    }
+    .hint { font-size: 0.75rem; color: var(--muted); margin-top: 2px; }
 
     .btn-primary {
       margin-top: 16px;
@@ -167,29 +151,34 @@
       font-weight: 600;
       cursor: pointer;
     }
-
     .btn-primary:hover { background: var(--primary-hover); }
     .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
 
     .badge {
       display: inline-block;
-      padding: 6px 14px;
+      padding: 5px 12px;
       border-radius: 999px;
       font-weight: 700;
-      font-size: 0.95rem;
+      font-size: 0.86rem;
       letter-spacing: 0.03em;
     }
-
     .badge.APPROVE { background: var(--approve-bg); color: var(--approve-fg); }
     .badge.REVIEW { background: var(--review-bg); color: var(--review-fg); }
     .badge.REJECT { background: var(--reject-bg); color: var(--reject-fg); }
 
-    .pd-value {
-      font-size: 2rem;
-      font-weight: 700;
-      margin: 10px 0 6px;
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: #e2e8f0;
+      color: #334155;
     }
+    .tag.sota { background: #dbeafe; color: #1e40af; }
+    .tag.best { background: var(--approve-bg); color: var(--approve-fg); }
 
+    .pd-value { font-size: 2rem; font-weight: 700; margin: 10px 0 6px; }
     .bar-bg {
       width: 100%;
       height: 10px;
@@ -198,27 +187,15 @@
       overflow: hidden;
       margin-bottom: 16px;
     }
-
     .bar-fill {
       height: 100%;
       background: var(--primary);
       transition: width 0.25s ease;
     }
 
-    .reasons {
-      margin: 8px 0 0;
-      padding-left: 18px;
-    }
-
-    .reasons li {
-      margin-bottom: 6px;
-      font-size: 0.92rem;
-    }
-
-    .empty-state {
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
+    .reasons { margin: 8px 0 0; padding-left: 18px; }
+    .reasons li { margin-bottom: 6px; font-size: 0.92rem; }
+    .empty-state { color: var(--muted); font-size: 0.92rem; }
 
     .error-box {
       margin-top: 12px;
@@ -228,6 +205,36 @@
       color: var(--reject-fg);
       font-size: 0.88rem;
     }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      background: #f8fafc;
+    }
+    td.wrap { white-space: normal; min-width: 180px; }
+
+    .refs {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px dashed var(--border);
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    .refs ul { margin: 6px 0 0; padding-left: 18px; }
   </style>
 </head>
 <body>
@@ -235,14 +242,22 @@
     <header>
       <div>
         <h1>Đánh giá rủi ro tín dụng (Credit Scoring)</h1>
-        <p class="subtitle">Dự đoán xác suất vỡ nợ (PD) &amp; giải thích yếu tố rủi ro bằng SHAP</p>
+        <p class="subtitle">Dự đoán xác suất vỡ nợ (PD), giải thích SHAP, đối chứng Benchmark 2026 &amp; lưu lịch sử SQLite</p>
       </div>
       <div id="healthPill" class="status-pill">Đang kiểm tra API...</div>
     </header>
 
     <div class="grid">
-      <section class="card">
-        <h2>Thông tin hồ sơ khách hàng</h2>
+      <section class="card" style="margin-bottom: 0;">
+        <div class="card-header">
+          <h2>Thông tin hồ sơ khách hàng</h2>
+        </div>
+
+        <div class="field" style="margin-bottom: 12px;">
+          <label for="modelSelect">Mô hình chấm điểm</label>
+          <select id="modelSelect"></select>
+        </div>
+
         <div class="presets">
           <button type="button" class="btn-ghost" onclick="applyPreset('good')">Mẫu: Hồ sơ tốt</button>
           <button type="button" class="btn-ghost" onclick="applyPreset('review')">Mẫu: Cần xem xét</button>
@@ -301,13 +316,18 @@
         </form>
       </section>
 
-      <section class="card">
-        <h2>Kết quả đánh giá</h2>
+      <section class="card" style="margin-bottom: 0;">
+        <div class="card-header">
+          <h2>Kết quả đánh giá</h2>
+        </div>
         <div id="resultEmpty" class="empty-state">
           Nhập thông tin bên trái hoặc chọn một hồ sơ mẫu rồi nhấn <strong>Chấm điểm hồ sơ</strong>.
         </div>
         <div id="resultBox" style="display: none;">
-          <span id="decisionBadge" class="badge"></span>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <span id="decisionBadge" class="badge"></span>
+            <span id="usedModelTag" class="tag"></span>
+          </div>
           <div id="pdText" class="pd-value"></div>
           <div class="bar-bg"><div id="pdBar" class="bar-fill" style="width: 0%;"></div></div>
           <strong>Yếu tố rủi ro chính (SHAP):</strong>
@@ -315,6 +335,58 @@
         </div>
       </section>
     </div>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>Lịch sử chấm điểm gần đây (SQLite)</h2>
+        <button type="button" class="btn-ghost" onclick="clearHistory()">Xóa lịch sử</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Mô hình</th>
+              <th>Tuổi</th>
+              <th>Thu nhập</th>
+              <th>Tổng trễ hạn</th>
+              <th>PD</th>
+              <th>Quyết định</th>
+              <th>Lý do chính</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="8" class="empty-state">Đang tải lịch sử...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>So sánh mô hình gần đây (2026) vs Baseline</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Mô hình</th>
+              <th>Nhóm</th>
+              <th>ROC-AUC</th>
+              <th>PR-AUC</th>
+              <th>KS</th>
+              <th>Recall@20%</th>
+              <th>Chi phí (Test)</th>
+              <th>Train (s)</th>
+            </tr>
+          </thead>
+          <tbody id="comparisonBody">
+            <tr><td colspan="8" class="empty-state">Đang tải bảng so sánh...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div id="refsBox" class="refs"></div>
+    </section>
   </div>
 
   <script>
@@ -347,15 +419,94 @@
 
     async function checkHealth() {
       const pill = document.getElementById("healthPill");
+      const sel = document.getElementById("modelSelect");
       try {
         const res = await fetch(`${API_BASE}/health`);
         if (!res.ok) throw new Error();
         const data = await res.json();
-        pill.textContent = `API sẵn sàng (${data.modelName || "model"})`;
+        pill.textContent = `API sẵn sàng (Mặc định: ${data.modelName || "model"})`;
         pill.className = "status-pill ok";
+
+        sel.innerHTML = "";
+        const models = data.availableModels || [data.modelName];
+        for (const m of models) {
+          const opt = document.createElement("option");
+          opt.value = m;
+          opt.textContent = m === data.modelName ? `${m} (Tốt nhất)` : m;
+          if (m === data.modelName) opt.selected = true;
+          sel.appendChild(opt);
+        }
       } catch {
         pill.textContent = "Chưa kết nối được API";
         pill.className = "status-pill err";
+      }
+    }
+
+    async function loadHistory() {
+      const body = document.getElementById("historyBody");
+      try {
+        const res = await fetch(`${API_BASE}/history?limit=15`);
+        const rows = await res.json();
+        if (!rows.length) {
+          body.innerHTML = `<tr><td colspan="8" class="empty-state">Chưa có lịch sử chấm điểm nào.</td></tr>`;
+          return;
+        }
+        body.innerHTML = rows.map(r => `
+          <tr>
+            <td>${r.createdAt}</td>
+            <td>${r.modelName}</td>
+            <td>${r.age}</td>
+            <td>${r.monthlyIncome ?? "—"}</td>
+            <td>${r.totalPastDue}</td>
+            <td><strong>${(r.probabilityOfDefault * 100).toFixed(2)}%</strong></td>
+            <td><span class="badge ${r.decision}">${r.decision}</span></td>
+            <td class="wrap">${(r.topReasons || []).join("; ")}</td>
+          </tr>
+        `).join("");
+      } catch {
+        body.innerHTML = `<tr><td colspan="8" class="empty-state">Không tải được lịch sử.</td></tr>`;
+      }
+    }
+
+    async function clearHistory() {
+      await fetch(`${API_BASE}/history`, { method: "DELETE" });
+      await loadHistory();
+    }
+
+    async function loadComparison() {
+      const body = document.getElementById("comparisonBody");
+      const refsBox = document.getElementById("refsBox");
+      try {
+        const res = await fetch(`${API_BASE}/comparison`);
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        body.innerHTML = data.models.map(m => {
+          const isBest = m.model === data.best_model;
+          const tagCls = isBest ? "tag best" : (m.category.includes("2026") ? "tag sota" : "tag");
+          return `
+            <tr>
+              <td><strong>${m.model}</strong> ${isBest ? '<span class="tag best">Best</span>' : ""}</td>
+              <td><span class="${tagCls}">${m.category}</span></td>
+              <td>${m.roc_auc.toFixed(4)}</td>
+              <td><strong>${m.pr_auc.toFixed(4)}</strong></td>
+              <td>${m.ks.toFixed(4)}</td>
+              <td>${(m.recall_at_20 * 100).toFixed(1)}%</td>
+              <td>${m.cost.toLocaleString()}</td>
+              <td>${m.train_sec}s</td>
+            </tr>
+          `;
+        }).join("");
+
+        if (data.references && data.references.length) {
+          refsBox.innerHTML = `
+            <strong>Tài liệu tham khảo (2026):</strong>
+            <ul>
+              ${data.references.map(ref => `<li><em>${ref.title}</em> (${ref.venue}) — ${ref.note}</li>`).join("")}
+            </ul>
+          `;
+        }
+      } catch {
+        body.innerHTML = `<tr><td colspan="8" class="empty-state">Chưa có dữ liệu so sánh (chạy <code>python train.py</code>).</td></tr>`;
       }
     }
 
@@ -383,6 +534,7 @@
         times30to59DaysLate: Number(document.getElementById("times30to59DaysLate").value),
         times60to89DaysLate: Number(document.getElementById("times60to89DaysLate").value),
         times90DaysLate: Number(document.getElementById("times90DaysLate").value),
+        modelName: document.getElementById("modelSelect").value || null,
       };
 
       try {
@@ -402,6 +554,7 @@
         const badge = document.getElementById("decisionBadge");
         badge.textContent = data.decision;
         badge.className = `badge ${data.decision}`;
+        document.getElementById("usedModelTag").textContent = data.modelName;
 
         const pct = (data.probabilityOfDefault * 100).toFixed(2);
         document.getElementById("pdText").textContent = `PD: ${pct}%`;
@@ -414,6 +567,8 @@
           li.textContent = r;
           list.appendChild(li);
         }
+
+        await loadHistory();
       } catch (err) {
         errBox.textContent = `Không thể chấm điểm: ${err.message}`;
         errBox.style.display = "block";
@@ -424,6 +579,8 @@
     });
 
     checkHealth();
+    loadHistory();
+    loadComparison();
   </script>
 </body>
 </html>

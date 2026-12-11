@@ -1,13 +1,15 @@
-"""FastAPI inference service for Credit Scoring."""
+"""FastAPI inference service for Credit Scoring with SQLite history & model comparison."""
 
 from contextlib import asynccontextmanager
+from datetime import datetime
 import json
 import os
 from pathlib import Path
+import sqlite3
 from typing import Literal, Optional
 
 import dill
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 import joblib
@@ -20,15 +22,40 @@ from preprocessing import API_TO_COL, LABELS_VI, prepare, transform_only
 
 MODEL_PATH = Path(os.environ.get("MODEL_PATH", "outputs/credit_model.pkl"))
 SUMMARY_PATH = Path(os.environ.get("SUMMARY_PATH", "outputs/summary.json"))
+COMPARISON_PATH = Path(os.environ.get("COMPARISON_PATH", "outputs/model_comparison.json"))
+HISTORY_DB_PATH = Path(os.environ.get("HISTORY_DB_PATH", "outputs/history.db"))
 INDEX_PATH = Path("static/index.html")
 
 state: dict = {}
 
 
+def _init_db(db_path: Path) -> None:
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS scoring_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at TEXT NOT NULL,
+                model_name TEXT NOT NULL,
+                age INTEGER NOT NULL,
+                monthly_income REAL,
+                debt_ratio REAL NOT NULL,
+                revolving_utilization REAL NOT NULL,
+                total_past_due INTEGER NOT NULL,
+                probability_of_default REAL NOT NULL,
+                decision TEXT NOT NULL,
+                top_reasons TEXT NOT NULL
+            )
+            """
+        )
+        conn.commit()
+
+
 def _load_bundle(path: Path) -> dict:
     if not path.exists():
         raise FileNotFoundError(
-            f"Model file not found at '{path}'. Download credit_model.pkl from Colab into '{path}'."
+            f"Model file not found at '{path}'. Run 'python train.py' first."
         )
     try:
         with path.open("rb") as f:
@@ -37,37 +64,65 @@ def _load_bundle(path: Path) -> dict:
         return joblib.load(path)
 
 
-def _shap_matrix(explainer, Xt: pd.DataFrame) -> np.ndarray:
-    sv = explainer.shap_values(Xt)
-    if isinstance(sv, list):
-        sv = sv[1]
-    sv = np.asarray(sv)
-    if sv.ndim == 3:
-        sv = sv[:, :, 1]
-    return sv
+def _build_explainer(pipeline):
+    clf = pipeline.steps[-1][1]
+    # For StackingClassifier, use its XGBoost base estimator for fast TreeSHAP attribution.
+    if hasattr(clf, "named_estimators_") and "xgb" in clf.named_estimators_:
+        return ("tree", shap.TreeExplainer(clf.named_estimators_["xgb"]))
+    if hasattr(clf, "get_booster") or hasattr(clf, "booster_") or hasattr(clf, "tree_") or hasattr(clf, "estimators_") or clf.__class__.__name__ == "CatBoostClassifier":
+        return ("tree", shap.TreeExplainer(clf))
+    if hasattr(clf, "coef_"):
+        return ("linear", clf)
+    return (None, None)
+
+
+def _shap_values_for_row(explainer_entry, Xt: pd.DataFrame) -> Optional[np.ndarray]:
+    kind, obj = explainer_entry
+    if kind == "tree":
+        sv = obj.shap_values(Xt)
+        if isinstance(sv, list):
+            sv = sv[1]
+        sv = np.asarray(sv)
+        if sv.ndim == 3:
+            sv = sv[:, :, 1]
+        return sv[0]
+    if kind == "linear":
+        # Linear contribution approximation on standardized features.
+        return np.asarray(obj.coef_[0]) * np.asarray(Xt)[0]
+    return None
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    _init_db(HISTORY_DB_PATH)
     bundle = _load_bundle(MODEL_PATH)
-    pipeline = bundle["pipeline"]
-    clf = pipeline.steps[-1][1]
 
-    state["pipeline"] = pipeline
-    state["calibrator"] = bundle["calibrator"]
-    state["model_name"] = bundle.get("model_name", "unknown")
-    state["t_approve"] = float(bundle["t_approve"])
-    state["t_reject"] = float(bundle["t_reject"])
+    default_name = bundle.get("model_name", "XGBoost (Tuned)")
+    models_map = bundle.get("models")
+    if not models_map:
+        models_map = {
+            default_name: {
+                "pipeline": bundle["pipeline"],
+                "calibrator": bundle["calibrator"],
+                "t_approve": float(bundle["t_approve"]),
+                "t_reject": float(bundle["t_reject"]),
+            }
+        }
+
+    explainers = {name: _build_explainer(entry["pipeline"]) for name, entry in models_map.items()}
+
+    state["default_model"] = default_name
+    state["models"] = models_map
+    state["explainers"] = explainers
     state["features"] = list(bundle["features"])
-    state["explainer"] = shap.TreeExplainer(clf) if hasattr(clf, "get_booster") or hasattr(clf, "tree_") or hasattr(clf, "estimators_") else None
     yield
     state.clear()
 
 
 app = FastAPI(
     title="Credit Scoring API",
-    description="Predict probability of default (PD), lending decision, and top risk factors.",
-    version="1.0.0",
+    description="Predict probability of default (PD), compare 2026 SOTA vs baselines, and store scoring history.",
+    version="2.0.0",
     lifespan=lifespan,
 )
 
@@ -92,9 +147,11 @@ class CreditApplication(BaseModel):
     times30to59DaysLate: int = Field(..., ge=0, examples=[1])
     times60to89DaysLate: int = Field(..., ge=0, examples=[0])
     times90DaysLate: int = Field(..., ge=0, examples=[0])
+    modelName: Optional[str] = Field(None, description="Optional model name to score with.")
 
 
 class PredictionResponse(BaseModel):
+    modelName: str
     probabilityOfDefault: float
     decision: Literal["APPROVE", "REVIEW", "REJECT"]
     topReasons: list[str]
@@ -109,11 +166,14 @@ def index():
 
 @app.get("/health")
 def health():
+    default_name = state.get("default_model")
+    default_entry = state.get("models", {}).get(default_name, {})
     return {
         "status": "ok",
-        "modelName": state.get("model_name"),
-        "tApprove": state.get("t_approve"),
-        "tReject": state.get("t_reject"),
+        "modelName": default_name,
+        "availableModels": list(state.get("models", {}).keys()),
+        "tApprove": default_entry.get("t_approve"),
+        "tReject": default_entry.get("t_reject"),
     }
 
 
@@ -124,16 +184,64 @@ def summary():
     return json.loads(SUMMARY_PATH.read_text(encoding="utf-8"))
 
 
+@app.get("/comparison")
+def comparison():
+    if not COMPARISON_PATH.exists():
+        raise HTTPException(status_code=404, detail=f"Comparison file not found at '{COMPARISON_PATH}'.")
+    return json.loads(COMPARISON_PATH.read_text(encoding="utf-8"))
+
+
+@app.get("/history")
+def get_history(limit: int = Query(20, ge=1, le=100)):
+    with sqlite3.connect(HISTORY_DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            "SELECT * FROM scoring_history ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    return [
+        {
+            "id": r["id"],
+            "createdAt": r["created_at"],
+            "modelName": r["model_name"],
+            "age": r["age"],
+            "monthlyIncome": r["monthly_income"],
+            "debtRatio": r["debt_ratio"],
+            "revolvingUtilization": r["revolving_utilization"],
+            "totalPastDue": r["total_past_due"],
+            "probabilityOfDefault": r["probability_of_default"],
+            "decision": r["decision"],
+            "topReasons": json.loads(r["top_reasons"]),
+        }
+        for r in rows
+    ]
+
+
+@app.delete("/history")
+def clear_history():
+    with sqlite3.connect(HISTORY_DB_PATH) as conn:
+        conn.execute("DELETE FROM scoring_history")
+        conn.commit()
+    return {"status": "cleared"}
+
+
 @app.post("/predict", response_model=PredictionResponse)
 def predict(payload: CreditApplication):
-    pipeline = state["pipeline"]
-    calibrator = state["calibrator"]
-    features = state["features"]
-    t_approve = state["t_approve"]
-    t_reject = state["t_reject"]
-    explainer = state.get("explainer")
+    models_map = state["models"]
+    selected_name = payload.modelName or state["default_model"]
+    if selected_name not in models_map:
+        raise HTTPException(status_code=400, detail=f"Unknown model '{selected_name}'.")
 
-    row = {API_TO_COL[k]: v for k, v in payload.model_dump().items() if k in API_TO_COL}
+    entry = models_map[selected_name]
+    pipeline = entry["pipeline"]
+    calibrator = entry["calibrator"]
+    t_approve = float(entry["t_approve"])
+    t_reject = float(entry["t_reject"])
+    features = state["features"]
+    explainer_entry = state["explainers"].get(selected_name, (None, None))
+
+    data = payload.model_dump()
+    row = {API_TO_COL[k]: v for k, v in data.items() if k in API_TO_COL}
     raw = prepare(pd.DataFrame([row], columns=list(API_TO_COL.values())))
 
     raw_prob = pipeline.predict_proba(raw)[:, 1]
@@ -147,9 +255,9 @@ def predict(payload: CreditApplication):
         decision = "REJECT"
 
     reasons: list[str] = []
-    if explainer is not None:
-        Xt = transform_only(pipeline, raw, features)
-        sv = _shap_matrix(explainer, Xt)[0]
+    Xt = transform_only(pipeline, raw, features)
+    sv = _shap_values_for_row(explainer_entry, Xt)
+    if sv is not None:
         shown = pipeline.named_steps["clean"].transform(raw).iloc[0]
         top_idx = [i for i in np.argsort(-sv)[:3] if sv[i] > 0]
         reasons = [
@@ -157,8 +265,39 @@ def predict(payload: CreditApplication):
             for i in top_idx
         ]
 
+    final_reasons = reasons or ["Không có yếu tố rủi ro nổi bật"]
+    pd_rounded = round(pd_value, 4)
+    total_past_due = (
+        payload.times30to59DaysLate + payload.times60to89DaysLate + payload.times90DaysLate
+    )
+
+    with sqlite3.connect(HISTORY_DB_PATH) as conn:
+        conn.execute(
+            """
+            INSERT INTO scoring_history (
+                created_at, model_name, age, monthly_income, debt_ratio,
+                revolving_utilization, total_past_due, probability_of_default,
+                decision, top_reasons
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                selected_name,
+                payload.age,
+                payload.monthlyIncome,
+                payload.debtRatio,
+                payload.revolvingUtilization,
+                total_past_due,
+                pd_rounded,
+                decision,
+                json.dumps(final_reasons, ensure_ascii=False),
+            ),
+        )
+        conn.commit()
+
     return PredictionResponse(
-        probabilityOfDefault=round(pd_value, 4),
+        modelName=selected_name,
+        probabilityOfDefault=pd_rounded,
         decision=decision,
-        topReasons=reasons or ["Không có yếu tố rủi ro nổi bật"],
+        topReasons=final_reasons,
     )

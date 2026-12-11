@@ -1,0 +1,126 @@
+{
+  "best_model": "Stacking Ensemble (XGB+LGBM+Cat)",
+  "baselines_cost": {
+    "approve_all": 150400,
+    "reject_all": 104980
+  },
+  "references": [
+    {
+      "title": "Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison",
+      "venue": "arXiv:2605.18147 (May 2026)",
+      "note": "Đối chứng LightGBM, CatBoost, XGBoost và Tabular Foundation Models cho bài toán PD/LGD."
+    },
+    {
+      "title": "Advanced User Credit Risk Prediction Model using LightGBM, XGBoost and Tabnet with SMOTEENN",
+      "venue": "arXiv:2408.03497",
+      "note": "Kết hợp LightGBM, XGBoost và kiến trúc lai cho dữ liệu mất cân bằng tín dụng."
+    }
+  ],
+  "models": [
+    {
+      "model": "CatBoost (2026 Benchmark)",
+      "category": "2026 SOTA",
+      "val_pr_auc": 0.3995,
+      "roc_auc": 0.8663,
+      "pr_auc": 0.4027,
+      "ks": 0.5756,
+      "recall_at_20": 0.7314,
+      "recall_at_threshold": 0.8271,
+      "precision_at_threshold": 0.1865,
+      "cost": 53140,
+      "train_sec": 11.2,
+      "t_approve": 0.0448,
+      "t_reject": 0.1344
+    },
+    {
+      "model": "Stacking Ensemble (XGB+LGBM+Cat)",
+      "category": "2026 Hybrid",
+      "val_pr_auc": 0.4002,
+      "roc_auc": 0.8664,
+      "pr_auc": 0.402,
+      "ks": 0.5776,
+      "recall_at_20": 0.7334,
+      "recall_at_threshold": 0.8517,
+      "precision_at_threshold": 0.1725,
+      "cost": 53025,
+      "train_sec": 41.7,
+      "t_approve": 0.0473,
+      "t_reject": 0.1419
+    },
+    {
+      "model": "LightGBM (2026 Benchmark)",
+      "category": "2026 SOTA",
+      "val_pr_auc": 0.3992,
+      "roc_auc": 0.865,
+      "pr_auc": 0.4007,
+      "ks": 0.5764,
+      "recall_at_20": 0.7354,
+      "recall_at_threshold": 0.8398,
+      "precision_at_threshold": 0.1834,
+      "cost": 52215,
+      "train_sec": 3.7,
+      "t_approve": 0.0398,
+      "t_reject": 0.1195
+    },
+    {
+      "model": "XGBoost (Tuned)",
+      "category": "GBDT",
+      "val_pr_auc": 0.3972,
+      "roc_auc": 0.8657,
+      "pr_auc": 0.3989,
+      "ks": 0.5783,
+      "recall_at_20": 0.7294,
+      "recall_at_threshold": 0.8331,
+      "precision_at_threshold": 0.1833,
+      "cost": 53015,
+      "train_sec": 5.0,
+      "t_approve": 0.0473,
+      "t_reject": 0.1419
+    },
+    {
+      "model": "Random Forest (Baseline)",
+      "category": "Baseline",
+      "val_pr_auc": 0.3913,
+      "roc_auc": 0.8592,
+      "pr_auc": 0.3893,
+      "ks": 0.569,
+      "recall_at_20": 0.7241,
+      "recall_at_threshold": 0.8172,
+      "precision_at_threshold": 0.1835,
+      "cost": 54835,
+      "train_sec": 8.6,
+      "t_approve": 0.0473,
+      "t_reject": 0.1419
+    },
+    {
+      "model": "Logistic Regression (Baseline)",
+      "category": "Baseline",
+      "val_pr_auc": 0.3728,
+      "roc_auc": 0.8493,
+      "pr_auc": 0.3788,
+      "ks": 0.5406,
+      "recall_at_20": 0.6935,
+      "recall_at_threshold": 0.8451,
+      "precision_at_threshold": 0.1545,
+      "cost": 58065,
+      "train_sec": 0.1,
+      "t_approve": 0.0299,
+      "t_reject": 0.0896
+    },
+    {
+      "model": "Decision Tree (Baseline)",
+      "category": "Baseline",
+      "val_pr_auc": 0.3652,
+      "roc_auc": 0.852,
+      "pr_auc": 0.3661,
+      "ks": 0.5557,
+      "recall_at_20": 0.7134,
+      "recall_at_threshold": 0.8238,
+      "precision_at_threshold": 0.1751,
+      "cost": 55690,
+      "train_sec": 0.3,
+      "t_approve": 0.0448,
+      "t_reject": 0.1344
+    }
+  ]
+}

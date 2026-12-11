@@ -1,0 +1,20 @@
+{
+  "best_model": "Stacking Ensemble (XGB+LGBM+Cat)",
+  "test_metrics": {
+    "ROC-AUC": 0.8664,
+    "PR-AUC": 0.402,
+    "KS": 0.5776,
+    "Recall@20%": 0.7334
+  },
+  "threshold": {
+    "t_approve": 0.0473,
+    "t_reject": 0.1419
+  },
+  "recall_at_threshold": 0.8517,
+  "precision_at_threshold": 0.1725,
+  "cost": {
+    "model": 53025,
+    "approve_all": 150400,
+    "reject_all": 104980
+  }
+}

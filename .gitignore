@@ -7,3 +7,6 @@ venv/
 
 # Đã có cs-training.csv.zip, train.py sẽ tự giải nén khi cần
 cs-training.csv
+
+# Lịch sử chấm điểm cục bộ (SQLite)
+outputs/history.db
