@@ -1,16 +1,16 @@
 {
   "best_model": "Stacking Ensemble (XGB+LGBM+Cat)",
   "selection_rule": "Mô hình mặc định = PR-AUC cao nhất trên Validation",
-  "n_bootstrap": 500,
+  "n_bootstrap": 2000,
   "baselines_cost": {
     "approve_all": 150400,
     "reject_all": 104980
   },
   "references": [
     {
-      "title": "Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison",
-      "venue": "arXiv:2605.18147 (05/2026)",
-      "note": "So sánh Tabular Foundation Models (TabPFN, TabICL) với LightGBM, CatBoost, XGBoost và Logistic Regression cho PD/LGD."
+      "title": "Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison (preprint: Foundation Models for Credit Risk Prediction: A Game Changer?)",
+      "venue": "arXiv:2605.18147 (2026)",
+      "note": "So sánh TabPFN-3, TabICLv2 với LightGBM, CatBoost, XGBoost và Logistic Regression cho PD/LGD."
     },
     {
       "title": "Advanced User Credit Risk Prediction Model using LightGBM, XGBoost and Tabnet with SMOTEENN",
@@ -34,18 +34,22 @@
       "recall_at_20": 0.7314,
       "recall_at_threshold": 0.8271,
       "precision_at_threshold": 0.1865,
+      "brier_raw": 0.04896,
+      "brier_cal": 0.04899,
+      "logloss_raw": 0.1772,
+      "logloss_cal": 0.17772,
       "cost": 53140,
       "review_rate": 0.1887,
-      "train_sec": 13.3,
+      "train_sec": 14.9,
       "t_approve": 0.0448,
       "t_reject": 0.1344,
       "roc_auc_ci": [
-        0.8567,
-        0.8767
+        0.8565,
+        0.8759
       ],
       "pr_auc_ci": [
-        0.3754,
-        0.4287
+        0.3763,
+        0.4295
       ]
     },
     {
@@ -58,18 +62,22 @@
       "recall_at_20": 0.7334,
       "recall_at_threshold": 0.8517,
       "precision_at_threshold": 0.1725,
+      "brier_raw": 0.05067,
+      "brier_cal": 0.04903,
+      "logloss_raw": 0.18834,
+      "logloss_cal": 0.17727,
       "cost": 53025,
       "review_rate": 0.2136,
-      "train_sec": 55.4,
+      "train_sec": 58.1,
       "t_approve": 0.0473,
       "t_reject": 0.1419,
       "roc_auc_ci": [
-        0.8568,
-        0.8768
+        0.8567,
+        0.876
       ],
       "pr_auc_ci": [
-        0.3748,
-        0.4302
+        0.3758,
+        0.4297
       ]
     },
     {
@@ -79,22 +87,26 @@
       "val_pr_auc": 0.3999,
       "roc_auc": 0.8661,
       "pr_auc": 0.4019,
-      "ks": 0.5755,
+      "ks": 0.5749,
       "recall_at_20": 0.7347,
-      "recall_at_threshold": 0.8191,
-      "precision_at_threshold": 0.1912,
-      "cost": 53255,
+      "recall_at_threshold": 0.8198,
+      "precision_at_threshold": 0.1915,
+      "brier_raw": 0.04898,
+      "brier_cal": 0.04896,
+      "logloss_raw": 0.17721,
+      "logloss_cal": 0.17727,
+      "cost": 53120,
       "review_rate": 0.1634,
-      "train_sec": 101.5,
+      "train_sec": 82.7,
       "t_approve": 0.0448,
       "t_reject": 0.1344,
       "roc_auc_ci": [
-        0.8567,
-        0.8765
+        0.8565,
+        0.8759
       ],
       "pr_auc_ci": [
-        0.3755,
-        0.4296
+        0.3758,
+        0.4292
       ]
     },
     {
@@ -107,22 +119,26 @@
       "recall_at_20": 0.7354,
       "recall_at_threshold": 0.8398,
       "precision_at_threshold": 0.1834,
+      "brier_raw": 0.04905,
+      "brier_cal": 0.04902,
+      "logloss_raw": 0.17758,
+      "logloss_cal": 0.17742,
       "cost": 52215,
       "review_rate": 0.1737,
-      "train_sec": 4.9,
+      "train_sec": 4.7,
       "t_approve": 0.0398,
       "t_reject": 0.1195,
       "roc_auc_ci": [
-        0.8555,
-        0.8752
+        0.8554,
+        0.8747
       ],
       "pr_auc_ci": [
-        0.3745,
-        0.429
+        0.3746,
+        0.4277
       ]
     },
     {
-      "model": "XGBoost (Tuned)",
+      "model": "XGBoost",
       "category": "GBDT hiện đại",
       "val_pr_auc": 0.3972,
       "roc_auc": 0.8657,
@@ -131,18 +147,22 @@
       "recall_at_20": 0.7294,
       "recall_at_threshold": 0.8331,
       "precision_at_threshold": 0.1833,
+      "brier_raw": 0.04904,
+      "brier_cal": 0.04908,
+      "logloss_raw": 0.17742,
+      "logloss_cal": 0.17769,
       "cost": 53015,
       "review_rate": 0.1827,
-      "train_sec": 8.9,
+      "train_sec": 8.1,
       "t_approve": 0.0473,
       "t_reject": 0.1419,
       "roc_auc_ci": [
         0.856,
-        0.876
+        0.8753
       ],
       "pr_auc_ci": [
-        0.3715,
-        0.4274
+        0.3727,
+        0.4259
       ]
     },
     {
@@ -155,18 +175,22 @@
       "recall_at_20": 0.7241,
       "recall_at_threshold": 0.8172,
       "precision_at_threshold": 0.1835,
+      "brier_raw": 0.10328,
+      "brier_cal": 0.04955,
+      "logloss_raw": 0.33847,
+      "logloss_cal": 0.1809,
       "cost": 54835,
       "review_rate": 0.1856,
-      "train_sec": 10.8,
+      "train_sec": 10.7,
       "t_approve": 0.0473,
       "t_reject": 0.1419,
       "roc_auc_ci": [
-        0.8494,
-        0.87
+        0.849,
+        0.8693
       ],
       "pr_auc_ci": [
-        0.3622,
-        0.4162
+        0.3636,
+        0.4158
       ]
     },
     {
@@ -179,18 +203,22 @@
       "recall_at_20": 0.6935,
       "recall_at_threshold": 0.8451,
       "precision_at_threshold": 0.1545,
+      "brier_raw": 0.05084,
+      "brier_cal": 0.05037,
+      "logloss_raw": 0.18665,
+      "logloss_cal": 0.18497,
       "cost": 58065,
       "review_rate": 0.1409,
-      "train_sec": 0.5,
+      "train_sec": 0.3,
       "t_approve": 0.0299,
       "t_reject": 0.0896,
       "roc_auc_ci": [
-        0.8389,
-        0.86
+        0.8388,
+        0.8601
       ],
       "pr_auc_ci": [
-        0.3544,
-        0.4052
+        0.3529,
+        0.405
       ]
     },
     {
@@ -203,18 +231,22 @@
       "recall_at_20": 0.7134,
       "recall_at_threshold": 0.8238,
       "precision_at_threshold": 0.1751,
+      "brier_raw": 0.14665,
+      "brier_cal": 0.05005,
+      "logloss_raw": 0.45731,
+      "logloss_cal": 0.18259,
       "cost": 55690,
       "review_rate": 0.1967,
-      "train_sec": 0.7,
+      "train_sec": 0.8,
       "t_approve": 0.0448,
       "t_reject": 0.1344,
       "roc_auc_ci": [
-        0.8416,
-        0.8636
+        0.8414,
+        0.8628
       ],
       "pr_auc_ci": [
-        0.3401,
-        0.3936
+        0.3408,
+        0.3916
       ]
     }
   ],
@@ -227,11 +259,32 @@
       "pr_auc": 0.4019
     },
     {
+      "variant": "Hybrid bỏ WeightedPastDue",
+      "selected": false,
+      "val_pr_auc": 0.3995,
+      "roc_auc": 0.8661,
+      "pr_auc": 0.401
+    },
+    {
+      "variant": "Hybrid bỏ DisposableIncomePerPerson",
+      "selected": false,
+      "val_pr_auc": 0.4015,
+      "roc_auc": 0.8661,
+      "pr_auc": 0.4025
+    },
+    {
+      "variant": "Hybrid bỏ UtilizationPerLine",
+      "selected": false,
+      "val_pr_auc": 0.4006,
+      "roc_auc": 0.8663,
+      "pr_auc": 0.4012
+    },
+    {
       "variant": "Hybrid không có 3 đặc trưng tài chính",
       "selected": false,
       "val_pr_auc": 0.3992,
       "roc_auc": 0.8662,
-      "pr_auc": 0.4024
+      "pr_auc": 0.4025
     },
     {
       "variant": "XGBoost (không có đặc trưng mới)",
@@ -252,12 +305,12 @@
     {
       "vs_model": "Logistic Regression",
       "delta_roc_auc_ci": [
-        0.0127,
+        0.0125,
         0.0209
       ],
       "delta_pr_auc_ci": [
-        0.0114,
-        0.0337
+        0.0121,
+        0.0338
       ],
       "significant_roc": true,
       "significant_pr": true
@@ -265,12 +318,12 @@
     {
       "vs_model": "Decision Tree",
       "delta_roc_auc_ci": [
-        0.0101,
-        0.0179
+        0.0102,
+        0.0181
       ],
       "delta_pr_auc_ci": [
-        0.0255,
-        0.046
+        0.0253,
+        0.0461
       ],
       "significant_roc": true,
       "significant_pr": true
@@ -278,24 +331,24 @@
     {
       "vs_model": "Random Forest",
       "delta_roc_auc_ci": [
-        0.0046,
-        0.0094
+        0.0045,
+        0.0096
       ],
       "delta_pr_auc_ci": [
-        0.0055,
-        0.0196
+        0.0052,
+        0.0199
       ],
       "significant_roc": true,
       "significant_pr": true
     },
     {
-      "vs_model": "XGBoost (Tuned)",
+      "vs_model": "XGBoost",
       "delta_roc_auc_ci": [
         -0.0005,
         0.0014
       ],
       "delta_pr_auc_ci": [
-        -0.0008,
+        -0.0011,
         0.0069
       ],
       "significant_roc": false,
@@ -304,12 +357,12 @@
     {
       "vs_model": "LightGBM",
       "delta_roc_auc_ci": [
-        -0.0001,
-        0.0022
+        -0.0,
+        0.0023
       ],
       "delta_pr_auc_ci": [
-        -0.0027,
-        0.0049
+        -0.003,
+        0.0051
       ],
       "significant_roc": false,
       "significant_pr": false
@@ -317,12 +370,12 @@
     {
       "vs_model": "CatBoost",
       "delta_roc_auc_ci": [
-        -0.0013,
+        -0.0012,
         0.0009
       ],
       "delta_pr_auc_ci": [
-        -0.005,
-        0.0037
+        -0.0051,
+        0.0034
       ],
       "significant_roc": false,
       "significant_pr": false
@@ -342,10 +395,11 @@
     }
   ],
   "notes": [
-    "Khoảng tin cậy 95% tính bằng bootstrap 500 lần trên tập Test (22.500 hồ sơ). So với nhóm GBDT hiện đại/Ensemble, chênh lệch PR-AUC của CreditHybridNet (Đề xuất) không có ý nghĩa thống kê với bất kỳ mô hình nào.",
-    "Chi phí tính theo giả định COST_FN = 100, COST_FP = 5 và coi toàn bộ hồ sơ REVIEW là bị từ chối; chưa tính chi phí thẩm định thủ công.",
-    "LightGBM, CatBoost (2017) là các GBDT hiện đại được dùng làm benchmark trong nghiên cứu năm 2026, không phải mô hình mới của năm 2026. Project chưa triển khai Tabular Foundation Models (TabPFN, TabICL).",
-    "Giải thích SHAP cho Stacking Ensemble và CreditHybridNet là xấp xỉ qua thành phần XGBoost bên trong.",
-    "Thiết kế CreditHybridNet được chọn theo PR-AUC trên Validation (biến thể được chọn: Hybrid + 3 đặc trưng tài chính (đầy đủ)). Kết quả chỉ từ 1 lần chia dữ liệu và 1 seed."
+    "Khoảng tin cậy 95% tính bằng paired bootstrap 2000 lần trên tập Test (22.500 hồ sơ). So với nhóm GBDT hiện đại/Ensemble, chênh lệch PR-AUC của CreditHybridNet (Đề xuất) chưa đủ bằng chứng bác bỏ giả thuyết hiệu năng bằng nhau ở mức ý nghĩa 5%.",
+    "Ngưỡng t_approve là nghiệm thực nghiệm bài toán chi phí 2 quyết định (COST_FN=100, COST_FP=5); t_reject = 3 * t_approve là ngưỡng heuristic phân luồng vùng REVIEW (chưa mô hình hóa chi phí nhân sự thẩm định).",
+    "Tiền xử lý (median, ngưỡng cắt 99%) trong OOF của Stacking Ensemble và CreditHybridNet được cô lập riêng theo từng fold.",
+    "LightGBM, CatBoost (2017) là các GBDT hiện đại dùng làm benchmark trong nghiên cứu 2026; project không triển khai Tabular Foundation Models (TabPFN-3, TabICLv2) để giữ phạm vi mô hình gọn nhẹ chạy CPU thời gian thực.",
+    "Giải thích SHAP cho Stacking Ensemble và CreditHybridNet là xấp xỉ qua thành phần XGBoost bên trong; Logistic Regression dùng đóng góp tuyến tính theo mốc chuẩn hóa z = 0.",
+    "Thiết kế CreditHybridNet chọn theo PR-AUC Validation (Hybrid + 3 đặc trưng tài chính (đầy đủ)); kết quả từ 1 lần chia dữ liệu và 1 seed."
   ]
 }

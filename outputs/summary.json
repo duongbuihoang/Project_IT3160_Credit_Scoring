@@ -4,7 +4,9 @@
     "ROC-AUC": 0.8664,
     "PR-AUC": 0.402,
     "KS": 0.5776,
-    "Recall@20%": 0.7334
+    "Recall@20%": 0.7334,
+    "Brier (Raw->Cal)": "0.05067 -> 0.04903",
+    "LogLoss (Raw->Cal)": "0.18834 -> 0.17727"
   },
   "threshold": {
     "t_approve": 0.0473,

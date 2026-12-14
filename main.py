@@ -84,7 +84,7 @@ def _load_bundle(path: Path) -> dict:
 EXPLAIN_NOTES = {
     "ensemble": "TreeSHAP xấp xỉ: chỉ giải thích thành phần XGBoost bên trong ensemble, không phải toàn bộ ensemble.",
     "tree": "TreeSHAP chính xác cho mô hình cây.",
-    "linear": "Đóng góp tuyến tính (hệ số × giá trị đã chuẩn hóa), tương đương SHAP tuyến tính.",
+    "linear": "Đóng góp tuyến tính w_j * z_j so với mốc chuẩn hóa z = 0 (tương đương LinearSHAP interventional khi giả định đặc trưng độc lập).",
     None: "Không có giải thích cho mô hình này.",
 }
 
@@ -94,7 +94,9 @@ def _build_explainer(pipeline):
     clf = pipeline.steps[-1][1]
     # Ensembles (StackingClassifier / UncertaintyHybridEstimator): approximate with the XGBoost member.
     if hasattr(clf, "named_estimators_") and "xgb" in clf.named_estimators_:
-        return ("tree", shap.TreeExplainer(clf.named_estimators_["xgb"]), "ensemble")
+        xgb_member = clf.named_estimators_["xgb"]
+        xgb_tree = xgb_member.named_steps["est"] if hasattr(xgb_member, "named_steps") else xgb_member
+        return ("tree", shap.TreeExplainer(xgb_tree), "ensemble")
     if hasattr(clf, "get_booster") or hasattr(clf, "booster_") or hasattr(clf, "tree_") or hasattr(clf, "estimators_") or clf.__class__.__name__ == "CatBoostClassifier":
         return ("tree", shap.TreeExplainer(clf), "tree")
     if hasattr(clf, "coef_"):
@@ -104,6 +106,13 @@ def _build_explainer(pipeline):
 
 def _display_frame(pipeline, raw: pd.DataFrame) -> pd.DataFrame:
     """Human-readable feature values: run preprocessing steps but skip scaling (and SMOTE)."""
+    clf = pipeline.steps[-1][1]
+    if hasattr(clf, "prep_"):
+        return pd.DataFrame(clf.prep_.transform(raw))
+    if hasattr(clf, "named_estimators_") and "xgb" in clf.named_estimators_:
+        xgb_member = clf.named_estimators_["xgb"]
+        if hasattr(xgb_member, "named_steps") and "clean" in xgb_member.named_steps:
+            return pd.DataFrame(xgb_member.named_steps["clean"].transform(raw))
     Xd = raw
     for _, step in pipeline.steps[:-1]:
         if isinstance(step, StandardScaler) or not hasattr(step, "transform"):
@@ -133,7 +142,7 @@ async def lifespan(_app: FastAPI):
     _init_db(HISTORY_DB_PATH)
     bundle = _load_bundle(MODEL_PATH)
 
-    default_name = bundle.get("model_name", "XGBoost (Tuned)")
+    default_name = bundle.get("model_name", "XGBoost")
     models_map = bundle.get("models")
     if not models_map:
         models_map = {

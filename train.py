@@ -1,8 +1,9 @@
 """Train baseline, modern GBDT, ensemble and the proposed CreditHybridNet; benchmark on Test.
 
 Quy trình đánh giá:
-- Mọi lựa chọn (thiết kế CreditHybridNet, mô hình mặc định, ngưỡng) đều dựa trên tập Validation.
-- Tập Test chỉ dùng để báo cáo kết quả cuối cùng, kèm khoảng tin cậy 95% bằng bootstrap.
+- Mọi lựa chọn (thiết kế CreditHybridNet, mô hình mặc định, ngưỡng t_approve) đều dựa trên tập Validation.
+- Tiền xử lý (median, ngưỡng cắt 99%) trong OOF của Stacking và CreditHybridNet được cô lập riêng theo từng fold.
+- Tập Test chỉ dùng để báo cáo kết quả cuối cùng, kèm khoảng tin cậy 95% bằng Bootstrap 2.000 lần.
 """
 
 import json
@@ -16,12 +17,19 @@ import joblib
 from lightgbm import LGBMClassifier
 import numpy as np
 import pandas as pd
-from sklearn.base import clone
 from sklearn.ensemble import RandomForestClassifier, StackingClassifier
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, confusion_matrix, roc_auc_score, roc_curve
+from sklearn.metrics import (
+    average_precision_score,
+    brier_score_loss,
+    confusion_matrix,
+    log_loss,
+    roc_auc_score,
+    roc_curve,
+)
 from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline as SkPipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
@@ -33,7 +41,7 @@ TARGET = "SeriousDlqin2yrs"
 COST_FN = 100
 COST_FP = 5
 REVIEW_BAND = 3
-N_BOOTSTRAP = 500
+N_BOOTSTRAP = 2000
 
 PROPOSED_NAME = "CreditHybridNet (Đề xuất)"
 
@@ -71,6 +79,7 @@ def total_cost(y_true, p, t):
 
 
 def make_xgb():
+    # Cấu hình cố định đã chọn từ quá trình CV trong notebook
     return XGBClassifier(
         n_estimators=600,
         learning_rate=0.02,
@@ -109,20 +118,29 @@ def build_models() -> list[dict]:
     )
     stack_clf = StackingClassifier(
         estimators=[
-            ("xgb", XGBClassifier(
-                n_estimators=400, learning_rate=0.03, max_depth=5, min_child_weight=5,
-                subsample=0.8, colsample_bytree=0.6, eval_metric="aucpr",
-                tree_method="hist", n_jobs=-1, random_state=SEED,
-            )),
-            ("lgbm", LGBMClassifier(
-                n_estimators=400, learning_rate=0.03, num_leaves=31, min_child_samples=30,
-                subsample=0.8, subsample_freq=1, colsample_bytree=0.7,
-                n_jobs=-1, random_state=SEED, verbose=-1,
-            )),
-            ("cat", CatBoostClassifier(
-                iterations=400, learning_rate=0.04, depth=6, random_seed=SEED, verbose=0,
-                allow_writing_files=False,
-            )),
+            ("xgb", SkPipeline([
+                ("clean", CleanTransformer()),
+                ("est", XGBClassifier(
+                    n_estimators=400, learning_rate=0.03, max_depth=5, min_child_weight=5,
+                    subsample=0.8, colsample_bytree=0.6, eval_metric="aucpr",
+                    tree_method="hist", n_jobs=-1, random_state=SEED,
+                )),
+            ])),
+            ("lgbm", SkPipeline([
+                ("clean", CleanTransformer()),
+                ("est", LGBMClassifier(
+                    n_estimators=400, learning_rate=0.03, num_leaves=31, min_child_samples=30,
+                    subsample=0.8, subsample_freq=1, colsample_bytree=0.7,
+                    n_jobs=-1, random_state=SEED, verbose=-1,
+                )),
+            ])),
+            ("cat", SkPipeline([
+                ("clean", CleanTransformer()),
+                ("est", CatBoostClassifier(
+                    iterations=400, learning_rate=0.04, depth=6, random_seed=SEED, verbose=0,
+                    allow_writing_files=False,
+                )),
+            ])),
         ],
         final_estimator=LogisticRegression(max_iter=1000),
         cv=3,
@@ -146,7 +164,7 @@ def build_models() -> list[dict]:
             "pipe": ImbPipeline([("clean", CleanTransformer()), ("clf", RandomForestClassifier(n_estimators=200, min_samples_leaf=20, class_weight="balanced_subsample", n_jobs=-1, random_state=SEED))]),
         },
         {
-            "name": "XGBoost (Tuned)",
+            "name": "XGBoost",
             "category": "GBDT hiện đại",
             "pipe": ImbPipeline([("clean", CleanTransformer()), ("clf", make_xgb())]),
         },
@@ -163,28 +181,44 @@ def build_models() -> list[dict]:
         {
             "name": "Stacking Ensemble (XGB+LGBM+Cat)",
             "category": "Ensemble",
-            "pipe": ImbPipeline([("clean", CleanTransformer()), ("clf", stack_clf)]),
+            "pipe": ImbPipeline([("clf", stack_clf)]),
         },
     ]
 
 
 def build_proposed_candidates() -> list[dict]:
-    """Các biến thể của CreditHybridNet; biến thể có PR-AUC Validation cao nhất được chọn."""
+    """Các biến thể Ablation của CreditHybridNet (OOF cô lập tiền xử lý theo từng fold)."""
     return [
         {
             "variant": "Hybrid + 3 đặc trưng tài chính (đầy đủ)",
-            "pipe": ImbPipeline([
-                ("clean", CleanTransformer()),
-                ("domain", DomainFeatureTransformer()),
-                ("clf", UncertaintyHybridEstimator(random_state=SEED)),
-            ]),
+            "select_candidate": True,
+            "pipe": ImbPipeline([("clf", UncertaintyHybridEstimator(random_state=SEED, use_domain_features=True))]),
+        },
+        {
+            "variant": "Hybrid bỏ WeightedPastDue",
+            "select_candidate": False,
+            "pipe": ImbPipeline([("clf", UncertaintyHybridEstimator(
+                random_state=SEED, use_domain_features=True, drop_domain_features=("WeightedPastDue",)
+            ))]),
+        },
+        {
+            "variant": "Hybrid bỏ DisposableIncomePerPerson",
+            "select_candidate": False,
+            "pipe": ImbPipeline([("clf", UncertaintyHybridEstimator(
+                random_state=SEED, use_domain_features=True, drop_domain_features=("DisposableIncomePerPerson",)
+            ))]),
+        },
+        {
+            "variant": "Hybrid bỏ UtilizationPerLine",
+            "select_candidate": False,
+            "pipe": ImbPipeline([("clf", UncertaintyHybridEstimator(
+                random_state=SEED, use_domain_features=True, drop_domain_features=("UtilizationPerLine",)
+            ))]),
         },
         {
             "variant": "Hybrid không có 3 đặc trưng tài chính",
-            "pipe": ImbPipeline([
-                ("clean", CleanTransformer()),
-                ("clf", UncertaintyHybridEstimator(random_state=SEED)),
-            ]),
+            "select_candidate": True,
+            "pipe": ImbPipeline([("clf", UncertaintyHybridEstimator(random_state=SEED, use_domain_features=False))]),
         },
     ]
 
@@ -218,6 +252,10 @@ def fit_and_evaluate(pipe, data: dict, thresholds) -> dict:
         "recall_at_20": round(recall_at_top(yt, p_test_raw, 0.2), 4),
         "recall_at_threshold": round(float(tp / (tp + fn)), 4),
         "precision_at_threshold": round(float(tp / (tp + fp)) if (tp + fp) else 0.0, 4),
+        "brier_raw": round(float(brier_score_loss(yt, p_test_raw)), 5),
+        "brier_cal": round(float(brier_score_loss(yt, p_test)), 5),
+        "logloss_raw": round(float(log_loss(yt, np.clip(p_test_raw, 1e-6, 1.0 - 1e-6))), 5),
+        "logloss_cal": round(float(log_loss(yt, np.clip(p_test, 1e-6, 1.0 - 1e-6))), 5),
         "cost": int(total_cost(yt, p_test, t_approve)),
         "review_rate": round(float(((p_test >= t_approve) & (p_test < t_reject)).mean()), 4),
         "train_sec": train_sec,
@@ -293,7 +331,8 @@ def main():
     def log(name, m):
         print(
             f"  {name:42s} | ValPR={m['val_pr_auc']:.4f} | ROC-AUC={m['roc_auc']:.4f} | "
-            f"PR-AUC={m['pr_auc']:.4f} | KS={m['ks']:.4f} | Cost={m['cost']:,} ({m['train_sec']}s)"
+            f"PR-AUC={m['pr_auc']:.4f} | Brier={m['brier_raw']:.5f}->{m['brier_cal']:.5f} | "
+            f"Cost={m['cost']:,} ({m['train_sec']}s)"
         )
 
     for spec in build_models():
@@ -303,20 +342,20 @@ def main():
         test_preds[spec["name"]] = res["p_test_raw"]
         log(spec["name"], res["metrics"])
 
-    # ---- CreditHybridNet: ablation, design chosen on Validation only ----
-    print("\nAblation CreditHybridNet (chọn theo PR-AUC Validation):")
+    # ---- CreditHybridNet: full + per-feature ablation ----
+    print("\nAblation CreditHybridNet (chọn giữa bản đầy đủ và bản không có 3 đặc trưng theo PR-AUC Validation):")
     candidates = []
     for cand in build_proposed_candidates():
         res = fit_and_evaluate(cand["pipe"], data, thresholds)
-        candidates.append((cand["variant"], res))
+        candidates.append((cand["variant"], cand["select_candidate"], res))
         log(cand["variant"], res["metrics"])
 
-    # Extra ablation: do the 3 domain features help a single XGBoost?
     xgb_dom = ImbPipeline([("clean", CleanTransformer()), ("domain", DomainFeatureTransformer()), ("clf", make_xgb())])
     res_xgb_dom = fit_and_evaluate(xgb_dom, data, thresholds)
     log("XGBoost + 3 đặc trưng tài chính", res_xgb_dom["metrics"])
 
-    best_variant, best_res = max(candidates, key=lambda c: c[1]["metrics"]["val_pr_auc"])
+    selectable = [(v, r) for v, sel, r in candidates if sel]
+    best_variant, best_res = max(selectable, key=lambda c: c[1]["metrics"]["val_pr_auc"])
     comparison_rows.append({
         "model": PROPOSED_NAME,
         "category": "Đề xuất",
@@ -326,17 +365,31 @@ def main():
     model_bundles[PROPOSED_NAME] = best_res["bundle"]
     test_preds[PROPOSED_NAME] = best_res["p_test_raw"]
 
-    xgb_row = next(r for r in comparison_rows if r["model"] == "XGBoost (Tuned)")
+    xgb_row = next(r for r in comparison_rows if r["model"] == "XGBoost")
     ablation_rows = [
-        {"variant": v, "selected": v == best_variant,
-         "val_pr_auc": r["metrics"]["val_pr_auc"], "roc_auc": r["metrics"]["roc_auc"], "pr_auc": r["metrics"]["pr_auc"]}
-        for v, r in candidates
+        {
+            "variant": v,
+            "selected": v == best_variant,
+            "val_pr_auc": r["metrics"]["val_pr_auc"],
+            "roc_auc": r["metrics"]["roc_auc"],
+            "pr_auc": r["metrics"]["pr_auc"],
+        }
+        for v, _, r in candidates
     ] + [
-        {"variant": "XGBoost (không có đặc trưng mới)", "selected": False,
-         "val_pr_auc": xgb_row["val_pr_auc"], "roc_auc": xgb_row["roc_auc"], "pr_auc": xgb_row["pr_auc"]},
-        {"variant": "XGBoost + 3 đặc trưng tài chính", "selected": False,
-         "val_pr_auc": res_xgb_dom["metrics"]["val_pr_auc"], "roc_auc": res_xgb_dom["metrics"]["roc_auc"],
-         "pr_auc": res_xgb_dom["metrics"]["pr_auc"]},
+        {
+            "variant": "XGBoost (không có đặc trưng mới)",
+            "selected": False,
+            "val_pr_auc": xgb_row["val_pr_auc"],
+            "roc_auc": xgb_row["roc_auc"],
+            "pr_auc": xgb_row["pr_auc"],
+        },
+        {
+            "variant": "XGBoost + 3 đặc trưng tài chính",
+            "selected": False,
+            "val_pr_auc": res_xgb_dom["metrics"]["val_pr_auc"],
+            "roc_auc": res_xgb_dom["metrics"]["roc_auc"],
+            "pr_auc": res_xgb_dom["metrics"]["pr_auc"],
+        },
     ]
 
     # ---- Bootstrap 95% CI on Test ----
@@ -353,21 +406,21 @@ def main():
     cost_approve_all = int(yt.sum()) * COST_FN
     cost_reject_all = int((yt == 0).sum()) * COST_FP
 
-    n_sig_better = sum(1 for p in pairwise if p["significant_pr"] and p["delta_pr_auc_ci"][0] > 0)
-    gbdt_names = {"XGBoost (Tuned)", "LightGBM", "CatBoost", "Stacking Ensemble (XGB+LGBM+Cat)"}
+    gbdt_names = {"XGBoost", "LightGBM", "CatBoost", "Stacking Ensemble (XGB+LGBM+Cat)"}
     sig_vs_gbdt = [p["vs_model"] for p in pairwise if p["vs_model"] in gbdt_names and p["significant_pr"]]
     notes = [
-        f"Khoảng tin cậy 95% tính bằng bootstrap {N_BOOTSTRAP} lần trên tập Test (22.500 hồ sơ). "
+        f"Khoảng tin cậy 95% tính bằng paired bootstrap {N_BOOTSTRAP} lần trên tập Test (22.500 hồ sơ). "
         f"So với nhóm GBDT hiện đại/Ensemble, chênh lệch PR-AUC của {PROPOSED_NAME} "
-        + ("không có ý nghĩa thống kê với bất kỳ mô hình nào." if not sig_vs_gbdt
-           else f"có ý nghĩa thống kê với: {', '.join(sig_vs_gbdt)}."),
-        "Chi phí tính theo giả định COST_FN = 100, COST_FP = 5 và coi toàn bộ hồ sơ REVIEW là bị từ chối; "
-        "chưa tính chi phí thẩm định thủ công.",
-        "LightGBM, CatBoost (2017) là các GBDT hiện đại được dùng làm benchmark trong nghiên cứu năm 2026, "
-        "không phải mô hình mới của năm 2026. Project chưa triển khai Tabular Foundation Models (TabPFN, TabICL).",
-        "Giải thích SHAP cho Stacking Ensemble và CreditHybridNet là xấp xỉ qua thành phần XGBoost bên trong.",
-        f"Thiết kế CreditHybridNet được chọn theo PR-AUC trên Validation (biến thể được chọn: {best_variant}). "
-        "Kết quả chỉ từ 1 lần chia dữ liệu và 1 seed.",
+        + ("chưa đủ bằng chứng bác bỏ giả thuyết hiệu năng bằng nhau ở mức ý nghĩa 5%." if not sig_vs_gbdt
+           else f"có chênh lệch đáng kể ở mức 5% với: {', '.join(sig_vs_gbdt)}."),
+        "Ngưỡng t_approve là nghiệm thực nghiệm bài toán chi phí 2 quyết định (COST_FN=100, COST_FP=5); "
+        "t_reject = 3 * t_approve là ngưỡng heuristic phân luồng vùng REVIEW (chưa mô hình hóa chi phí nhân sự thẩm định).",
+        "Tiền xử lý (median, ngưỡng cắt 99%) trong OOF của Stacking Ensemble và CreditHybridNet được cô lập riêng theo từng fold.",
+        "LightGBM, CatBoost (2017) là các GBDT hiện đại dùng làm benchmark trong nghiên cứu 2026; "
+        "project không triển khai Tabular Foundation Models (TabPFN-3, TabICLv2) để giữ phạm vi mô hình gọn nhẹ chạy CPU thời gian thực.",
+        "Giải thích SHAP cho Stacking Ensemble và CreditHybridNet là xấp xỉ qua thành phần XGBoost bên trong; "
+        "Logistic Regression dùng đóng góp tuyến tính theo mốc chuẩn hóa z = 0.",
+        f"Thiết kế CreditHybridNet chọn theo PR-AUC Validation ({best_variant}); kết quả từ 1 lần chia dữ liệu và 1 seed.",
     ]
 
     summary = {
@@ -377,6 +430,8 @@ def main():
             "PR-AUC": best_row["pr_auc"],
             "KS": best_row["ks"],
             "Recall@20%": best_row["recall_at_20"],
+            "Brier (Raw->Cal)": f"{best_row['brier_raw']} -> {best_row['brier_cal']}",
+            "LogLoss (Raw->Cal)": f"{best_row['logloss_raw']} -> {best_row['logloss_cal']}",
         },
         "threshold": {"t_approve": best_row["t_approve"], "t_reject": best_row["t_reject"]},
         "recall_at_threshold": best_row["recall_at_threshold"],
@@ -392,9 +447,9 @@ def main():
         "baselines_cost": {"approve_all": cost_approve_all, "reject_all": cost_reject_all},
         "references": [
             {
-                "title": "Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison",
-                "venue": "arXiv:2605.18147 (05/2026)",
-                "note": "So sánh Tabular Foundation Models (TabPFN, TabICL) với LightGBM, CatBoost, XGBoost và Logistic Regression cho PD/LGD.",
+                "title": "Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison (preprint: Foundation Models for Credit Risk Prediction: A Game Changer?)",
+                "venue": "arXiv:2605.18147 (2026)",
+                "note": "So sánh TabPFN-3, TabICLv2 với LightGBM, CatBoost, XGBoost và Logistic Regression cho PD/LGD.",
             },
             {
                 "title": "Advanced User Credit Risk Prediction Model using LightGBM, XGBoost and Tabnet with SMOTEENN",

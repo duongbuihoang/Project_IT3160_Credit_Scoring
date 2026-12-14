@@ -11,21 +11,21 @@ Trong hoạt động cấp tín dụng cá nhân, quyết định phê duyệt k
 - **Từ chối nhầm (False Positive — FP)**: Từ chối khách hàng có khả năng trả nợ tốt, gây mất chi phí cơ hội (lãi vay).
 
 ### 1.2. Mục tiêu đề tài
-1. Xây dựng quy trình Machine Learning chặt chẽ, chống rò rỉ dữ liệu (*data leakage*) để ước lượng **xác suất quá hạn nghiêm trọng/vỡ nợ trong 2 năm tới** (*Probability of Default — PD*).
-2. Hiệu chỉnh xác suất (*probability calibration*) và tối ưu ngưỡng quyết định theo hàm chi phí bất đối xứng dựa trên Lý thuyết Quyết định Bayes, phân luồng hồ sơ thành 3 vùng: `APPROVE` (duyệt tự động), `REVIEW` (chuyển thẩm định thủ công) và `REJECT` (từ chối).
-3. Đối chứng có kiểm định thống kê (Bootstrap 95% CI, 500 lần lấy mẫu lại) giữa nhóm **Baseline cổ điển**, nhóm **GBDT hiện đại & Ensemble**, và kiến trúc đề xuất **`CreditHybridNet`** (kèm thí nghiệm Ablation chọn thiết kế trên tập Validation).
-4. Tích hợp giải thích mô hình dựa trên lý thuyết trò chơi hợp tác (**Giá trị Shapley / SHAP**) và đóng gói thành hệ thống **Web + FastAPI + SQLite + Docker** hoàn chỉnh có quy trình *Human-in-the-loop* cho vùng `REVIEW`.
+1. Xây dựng quy trình Machine Learning chặt chẽ, chống rò rỉ dữ liệu (*data leakage*) để ước lượng **xác suất quá hạn nghiêm trọng trong 2 năm tới** (*default proxy* dựa trên sự kiện 90+ DPD).
+2. Hiệu chỉnh xác suất (*probability calibration*) bằng `IsotonicRegression` (kiểm chứng độc lập qua **Brier Score** và **Log-Loss**), chọn ngưỡng quyết định nhị phân $t_{\text{approve}}$ theo Lý thuyết Quyết định Bayes và thiết kế ngưỡng phân luồng vùng `REVIEW` ($t_{\text{reject}}$).
+3. Đối chứng có kiểm định thống kê (Paired Percentile Bootstrap 95% CI, **2.000 lần** lấy mẫu lại) giữa nhóm **Baseline cổ điển**, nhóm **GBDT hiện đại & Ensemble**, và kiến trúc đề xuất **`CreditHybridNet`** (kèm thí nghiệm Ablation từng đặc trưng trên tập Validation).
+4. Tích hợp giải thích mô hình (**SHAP**) và đóng gói thành hệ thống **Web + FastAPI + SQLite + Docker** hoàn chỉnh có quy trình *Human-in-the-loop* cho vùng `REVIEW`.
 
 ---
 
 ## 2. Dữ liệu, tiền xử lý và cơ sở toán học của các biến đổi
 
 ### 2.1. Mô tả bộ dữ liệu
-Đề tài sử dụng bộ dữ liệu công khai **Give Me Some Credit** (Kaggle, 2011 — dữ liệu tín dụng tiêu dùng tại Mỹ) gồm **150.000 hồ sơ** với **10 đặc trưng đầu vào** và nhãn mục tiêu `Y ∈ {0, 1}` (`SeriousDlqin2yrs`):
-- **Định nghĩa chính xác của nhãn**: `Y = 1` biểu thị khách hàng phát sinh **quá hạn thanh toán từ 90 ngày trở lên** trong vòng 2 năm tiếp theo (được dùng làm định nghĩa chuẩn của sự kiện vỡ nợ — *default proxy* — theo thông lệ Basel); `Y = 0` là không vi phạm.
-- **Mất cân bằng lớp**: Nhãn `Y = 1` chỉ chiếm tỷ lệ tiên nghiệm `π = P(Y = 1) ≈ 6,68%` (`Y = 0` chiếm `93,32%`).
+Đề tài sử dụng bộ dữ liệu công khai **Give Me Some Credit** (Kaggle, 2011 — dữ liệu tín dụng tiêu dùng tại Mỹ) gồm **150.000 hồ sơ** với **10 đặc trưng đầu vào ban đầu** và nhãn mục tiêu `Y ∈ {0, 1}` (`SeriousDlqin2yrs`):
+- **Định nghĩa chính xác của nhãn**: `Y = 1` biểu thị khách hàng phát sinh **quá hạn thanh toán từ 90 ngày trở lên** trong vòng 2 năm tiếp theo (`90+ DPD`). Đây là **một đại diện thực nghiệm cho rủi ro vỡ nợ (*default proxy*)**, không đồng nhất hoàn toàn với định nghĩa *default* đầy đủ của Basel (vốn bao gồm cả đánh giá chủ quan của ngân hàng về khả năng không trả được nợ và ngưỡng trọng yếu).
+- **Mất cân bằng lớp**: Có **10.026** hồ sơ nhãn `Y = 1`, chiếm tỷ lệ `π = 6,684%` (`Y = 0` chiếm `93,316%`).
 - **Giá trị thiếu**: `MonthlyIncome` thiếu **19,8%**, `NumberOfDependents` thiếu **2,6%**.
-- **Nhiễu & ngoại lai**: Có 1 bản ghi `age = 0` (`< 18`); ba cột đếm số lần trễ hạn (`30-59`, `60-89`, `90+` ngày) chứa mã lỗi hệ thống `96` và `98`; `DebtRatio` (max `329.664`) và `RevolvingUtilizationOfUnsecuredLines` (max `50.708`) có đuôi phân phối lệch phải rất lớn.
+- **Nhiễu & ngoại lai**: Có **1** bản ghi `age = 0` (`< 18`); ba cột đếm số lần trễ hạn (`30-59`, `60-89`, `90+` ngày) chứa mã lỗi hệ thống `96` và `98`; `DebtRatio` (max `329.664`) và `RevolvingUtilizationOfUnsecuredLines` (max `50.708`) có đuôi phân phối lệch phải rất lớn.
 
 ### 2.2. Quy trình làm sạch hai lớp và công thức biến đổi chống Data Leakage
 
@@ -35,11 +35,11 @@ Trong hoạt động cấp tín dụng cá nhân, quyết định phê duyệt k
 - Sinh 2 biến chỉ báo thiếu dữ liệu: `MonthlyIncome_missing` và `Dependents_missing` (bằng `1` nếu giá trị gốc là `NaN`, ngược lại `0`).
 
 **2. Chia tập phân tầng (`Stratified Split`):**
-Chia **70% Train** (`104.999` dòng) / **15% Validation** (`22.500` dòng) / **15% Test** (`22.500` dòng) với `SEED = 42`, bảo toàn tỷ lệ nhãn `π ≈ 6,68%` trên cả 3 tập.
+Chia **70% Train** (`104.999` dòng) / **15% Validation** (`22.500` dòng) / **15% Test** (`22.500` dòng) với `SEED = 42`, bảo toàn tỷ lệ nhãn dương ~`6,68%` trên cả 3 tập.
 
-**3. Biến đổi học từ tập Train (`CleanTransformer` & `StandardScaler`):**
+**3. Biến đổi học từ tập Train (`CleanTransformer` & `StandardScaler` — từ 10 biến đầu vào thành 13 đặc trưng):**
 
-- **Điền khuyết bằng trung vị mẫu** (học duy nhất trên tập Train):
+- **Điền khuyết bằng trung vị mẫu** (học duy nhất trên tập Train, hoặc trong từng fold huấn luyện của OOF):
 
 $$
 m_j = \text{Median}\big(\{x_{ij} : i \in \mathcal{D}_{\text{train}},\, x_{ij} \neq \text{NaN}\}\big), \qquad \tilde{x}_{ij} = \begin{cases} m_j & \text{nếu } x_{ij} = \text{NaN}, \\ x_{ij} & \text{ngược lại.} \end{cases}
@@ -51,7 +51,7 @@ $$
 u_j = Q_{0.99}(X_{\text{train}, j}) = \inf\big\{v \in \mathbb{R} : \hat{F}_{\text{train}, j}(v) \ge 0.99\big\}, \qquad x'_{ij} = \min(\tilde{x}_{ij},\, u_j)
 $$
 
-- **Tổng số lần trễ hạn** (với `L_30`, `L_60`, `L_90` lần lượt là số lần trễ hạn 30–59, 60–89 và ≥ 90 ngày sau làm sạch):
+- **Tổng số lần trễ hạn** (với `L_30`, `L_60`, `L_90` là số lần trễ hạn 30–59, 60–89 và ≥ 90 ngày sau làm sạch; sau bước này tập dữ liệu có **13 đặc trưng**):
 
 $$
 \text{TotalPastDue}_i = L_{30,i} + L_{60,i} + L_{90,i}
@@ -69,7 +69,7 @@ $$
 x_{\text{new}} = x_i + \lambda (x_{nn} - x_i), \qquad \lambda \sim \mathcal{U}(0, 1)
 $$
 
-**4. Ba đặc trưng tài chính cho `CreditHybridNet` (`DomainFeatureTransformer`):**
+**4. Ba đặc trưng tài chính bổ sung cho `CreditHybridNet` (`DomainFeatureTransformer` — nâng tổng số từ 13 lên 16 đặc trưng):**
 
 $$
 \text{WeightedPastDue}_i = 1\cdot L_{30,i} + 3\cdot L_{60,i} + 6\cdot L_{90,i}
@@ -91,17 +91,19 @@ $$
 
 **1. Logistic Regression (với chuẩn hóa Z-score và điều chuẩn L2):**
 
-Mô hình giả định log-odds của xác suất vỡ nợ là hàm tuyến tính của đặc trưng chuẩn hóa $z_i$, đi qua hàm **Sigmoid**:
+Mô hình giả định log-odds là hàm tuyến tính của đặc trưng chuẩn hóa $z_i$, đi qua hàm **Sigmoid**:
 
 $$
 \hat{p}_i = \mathbb{P}(Y=1 \mid z_i) = \sigma(w^\top z_i + b) = \frac{1}{1 + e^{-(w^\top z_i + b)}}
 $$
 
-Tham số $(w, b)$ được tìm bằng cách cực tiểu hóa hàm mất mát **Binary Cross-Entropy có điều chuẩn L2** (khi bật `class_weight="balanced"`, mỗi mẫu nhận trọng số $c_y = N / (2 N_y)$):
+Trong `train.py`, `LogisticRegression(max_iter=1000)` sử dụng **Binary Cross-Entropy không trọng số** kèm điều chuẩn L2 (`C = 1.0`):
 
 $$
-\mathcal{L}(w, b) = -\sum_{i=1}^{N} c_{y_i}\big[y_i \ln \hat{p}_i + (1 - y_i)\ln(1 - \hat{p}_i)\big] + \frac{1}{2C}\|w\|_2^2
+\mathcal{L}(w, b) = -\sum_{i=1}^{N} \big[y_i \ln \hat{p}_i + (1 - y_i)\ln(1 - \hat{p}_i)\big] + \frac{1}{2C}\|w\|_2^2
 $$
+
+*(Lưu ý: Biến thể có trọng số lớp cân bằng `class_weight="balanced"` cũng được đối chứng riêng trong notebook `credit_scoring_prjAI.ipynb`.)*
 
 **2. Decision Tree (CART) & Random Forest:**
 
@@ -147,50 +149,44 @@ $$
 w_j^{\ast} = -\frac{G_j}{H_j + \lambda}, \qquad \mathcal{L}_{\text{split}} = \frac{1}{2}\left[\frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L + G_R)^2}{H_L + H_R + \lambda}\right] - \gamma
 $$
 
-- **Khác biệt kiến trúc giữa 3 mô hình GBDT hiện đại** (ra đời 2016–2017, được dùng làm benchmark đối chứng mạnh nhất trong khảo sát *Baesens et al., arXiv:2605.18147, 05/2026*):
+- **Khác biệt kiến trúc giữa 3 mô hình GBDT hiện đại** (dùng cấu hình tham số cố định cho `XGBoost` trong `train.py` theo bộ tham số đã chọn qua CV trong notebook):
   - **XGBoost**: tăng trưởng cây theo chiều sâu (*depth-wise*) trên histogram xấp xỉ (`tree_method="hist"`).
-  - **LightGBM**: tăng trưởng theo lá có độ lợi lớn nhất (*leaf-wise*, giới hạn `num_leaves=31`), nhanh hơn rõ rệt trên 105.000 mẫu.
+  - **LightGBM**: tăng trưởng theo lá có độ lợi lớn nhất (*leaf-wise*, giới hạn `num_leaves=31`), tốc độ huấn luyện nhanh nhất.
   - **CatBoost**: xây cây đối xứng (*Oblivious / Symmetric Trees*), toàn bộ nút cùng tầng dùng chung một điều kiện chia, tạo đúng $2^D$ lá (`D = 6`), giúp hạn chế quá khớp (*overfitting*).
 
 > [!NOTE]
-> Khảo sát `arXiv:2605.18147` (05/2026) còn đánh giá nhóm *Tabular Foundation Models* (`TabPFN`, `TabICL`) dựa trên cơ chế học trong ngữ cảnh (*in-context learning*). Tuy nhiên các mô hình này tối ưu cho tập dữ liệu vừa/nhỏ (`< 10k–50k` dòng) và đòi hỏi GPU lớn khi suy luận trên 105.000 mẫu, nên đồ án tập trung vào nhóm GBDT & Ensemble phù hợp triển khai CPU thời gian thực.
+> Trong khảo sát gần đây *Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison* (preprint: *Foundation Models for Credit Risk Prediction: A Game Changer?*, Baesens et al., `arXiv:2605.18147`, 2026), các mô hình nền tảng bảng thế hệ mới như `TabPFN-3` và `TabICLv2` có thể xử lý tới quy mô ~1 triệu dòng trên GPU (bao gồm bộ *Give Me Some Credit*). Đồ án này không triển khai các mô hình TFM đó do lựa chọn phạm vi thực nghiệm gọn nhẹ, ưu tiên các mô hình GBDT và Ensemble có thể huấn luyện và suy luận thời gian thực trên CPU phổ thông.
 
-### 3.3. Kiến trúc đề xuất `CreditHybridNet` và Mệnh đề Log-Odds
+### 3.3. Kiến trúc đề xuất `CreditHybridNet` và Động cơ của Logistic Stacking trong không gian Log-Odds
 
-`CreditHybridNet` kết hợp 3 đặc trưng từ `DomainFeatureTransformer` với bộ ước lượng hai tầng `UncertaintyHybridEstimator`:
-- **Tầng 1 (Out-of-Fold)**: Chia tập Train theo 3-fold `StratifiedKFold`, mỗi fold sinh xác suất dự đoán ngoài mẫu từ `XGBoost`, `LightGBM`, `CatBoost` để tránh rò rỉ sang tầng 2.
-- **Tầng 2 (Không gian Log-Odds + Độ bất đồng mô hình)**: Cắt biên xác suất vào đoạn `[10^-5, 1 - 10^-5]`, chuyển sang **log-odds** và tính **độ bất đồng giữa 3 mô hình** (*inter-model disagreement*):
+`CreditHybridNet` **là một mô hình ensemble gồm 3 thuật toán GBDT kết hợp Logistic Stacking** (không phải mạng nơ-ron/Neural Network), xử lý trên **16 đặc trưng** (13 đặc trưng từ `CleanTransformer` cộng 3 đặc trưng tài chính từ `DomainFeatureTransformer`):
+- **Tầng 1 (Out-of-Fold cô lập tiền xử lý theo từng fold)**: Chia tập Train theo 3-fold `StratifiedKFold`. Trong mỗi fold, `CleanTransformer` và `DomainFeatureTransformer` được fit **chỉ trên 2/3 dữ liệu train nội bộ của fold đó** rồi biến đổi phần 1/3 còn lại trước khi lấy dự đoán OOF từ `XGBoost`, `LightGBM`, `CatBoost` — đảm bảo quy trình OOF hoàn toàn độc lập về mặt tiền xử lý.
+- **Tầng 2 (Logistic Stacking trong không gian Log-Odds kèm chỉ báo bất đồng dự đoán)**: Cắt biên xác suất vào đoạn `[10^-5, 1 - 10^-5]`, chuyển sang **log-odds** và tính độ lệch chuẩn giữa 3 mô hình (*model disagreement*, không phải ước lượng *uncertainty* theo nghĩa Bayes):
 
 $$
 \ell_{i,m} = \text{logit}(\tilde{p}_{i,m}) = \ln\frac{\tilde{p}_{i,m}}{1 - \tilde{p}_{i,m}}, \qquad \bar{\ell}_i = \frac{1}{3}\sum_{m=1}^{3} \ell_{i,m}, \qquad s_i = \sqrt{\frac{1}{3}\sum_{m=1}^{3}(\ell_{i,m} - \bar{\ell}_i)^2}
 $$
 
-Xác suất tổng hợp cuối cùng của `CreditHybridNet` được tính bởi *Logistic Regression* (`C = 1.0`):
+Xác suất tổng hợp cuối cùng của `CreditHybridNet` được học phân biệt bởi *Logistic Regression* (`C = 1.0`) từ nhãn OOF:
 
 $$
 \hat{p}_i^{\text{hybrid}} = \sigma\!\left(\beta_0 + \sum_{m=1}^{3} \beta_m \ell_{i,m} + \beta_4 s_i\right)
 $$
 
-- **Mệnh đề 3.3 (Cơ sở Bayes / Log-Linear Opinion Pool của phép gộp trong không gian Log-Odds)**:
-  Theo Định lý Bayes, log-odds hậu nghiệm có dạng cộng tuyến tính của log-odds tiên nghiệm và log tỷ số hợp lý:
+- **Mệnh đề 3.3 (Động cơ toán học của Logistic Stacking trong không gian Log-Odds)**:
+  Xét phép kết hợp nhân xác suất chuẩn hóa đầy đủ cho cả hai lớp (**Log-Linear Opinion Pool**):
 
 $$
-\ln\frac{\mathbb{P}(Y=1 \mid x)}{\mathbb{P}(Y=0 \mid x)} = \ln\frac{\mathbb{P}(Y=1)}{\mathbb{P}(Y=0)} + \ln\frac{p(x \mid Y=1)}{p(x \mid Y=0)}
+\hat{p}(x) = \frac{\prod_{m=1}^{M} \tilde{p}_m(x)^{\beta_m}}{\prod_{m=1}^{M} \tilde{p}_m(x)^{\beta_m} + \prod_{m=1}^{M} \big(1 - \tilde{p}_m(x)\big)^{\beta_m}} \quad \Longleftrightarrow \quad \text{logit}\big(\hat{p}(x)\big) = \sum_{m=1}^{M} \beta_m\,\text{logit}\big(\tilde{p}_m(x)\big)
 $$
 
-Khi tổng hợp $M$ bộ ước lượng xác suất theo quy tắc nhân có trọng số (**Log-Linear Opinion Pool**):
-
-$$
-\hat{p}(x) \propto \prod_{m=1}^{M} \tilde{p}_m(x)^{\beta_m} \quad \Longleftrightarrow \quad \text{logit}(\hat{p}(x)) = \beta_0 + \sum_{m=1}^{M} \beta_m\,\text{logit}(\tilde{p}_m(x))
-$$
-
-*Hệ quả thực tiễn*: Khác với `StackingClassifier` mặc định (nén hàm sigmoid trực tiếp lên xác suất thô trong `[0, 1]`), việc biến đổi qua hàm `logit` giữ được độ phân giải tuyến tính của bằng chứng rủi ro ngay tại vùng xác suất vỡ nợ thấp (`1%–15%`) — đúng vùng chứa các ngưỡng quyết định `t_approve` và `t_reject`.
+  Trong `CreditHybridNet`, ta lấy biểu diễn log-odds làm động cơ thiết kế đặc trưng tầng 2, sau đó bổ sung hệ số chặn $\beta_0$, chỉ báo bất đồng mô hình $s_i$ và ước lượng toàn bộ $\beta$ một cách phân biệt (*discriminative*) bằng Logistic Regression trên dữ liệu OOF (vì vậy đây là một mô hình **Logistic Stacking có biến bất đồng**, không phải hệ quả suy diễn trực tiếp từ Định lý Bayes). Biểu diễn `logit` giúp tránh nén phi tuyến hai lần ở vùng đuôi xác suất nhỏ (`1%–15%`) so với stacking trực tiếp trên xác suất thô `[0, 1]`.
 
 ---
 
 ## 4. Hiệu chỉnh xác suất, Định lý Ngưỡng chi phí & Lý thuyết SHAP
 
-### 4.1. Hiệu chỉnh xác suất bằng Isotonic Regression
+### 4.1. Hiệu chỉnh xác suất bằng Isotonic Regression và Kiểm chứng độc lập
 Một mô hình phân loại được gọi là **hiệu chỉnh chuẩn** (*well-calibrated*) nếu với mọi `p ∈ [0, 1]`:
 
 $$
@@ -203,66 +199,65 @@ $$
 \min_{\hat{p}_{(1)}, \dots, \hat{p}_{(N_{\text{val}})}} \sum_{i=1}^{N_{\text{val}}} \big(y_{(i)} - \hat{p}_{(i)}\big)^2 \qquad \text{sao cho} \quad 0 \le \hat{p}_{(1)} \le \hat{p}_{(2)} \le \dots \le \hat{p}_{(N_{\text{val}})} \le 1
 $$
 
-- **Mệnh đề 4.1 (Bảo toàn thứ tự xếp hạng — Rank Preservation)**:
-  Vì hàm hiệu chỉnh $g(\cdot)$ là đơn điệu không giảm, phép hiệu chỉnh Isotonic bảo toàn thứ tự xếp hạng rủi ro trên tập Test (chỉ gộp các điểm rất gần nhau thành bậc thang), nên các thước đo xếp hạng như `ROC-AUC`, `PR-AUC`, `KS` trước và sau hiệu chỉnh gần như giữ nguyên trong khi xác suất đầu ra tiến sát tần suất vỡ nợ thực tế.
+- **Mệnh đề 4.1 (Bảo toàn thứ tự xếp hạng)**: Vì hàm $g(\cdot)$ đơn điệu không giảm, Isotonic Regression bảo toàn thứ tự xếp hạng rủi ro (chỉ gộp các điểm sát nhau thành bậc thang), nên `ROC-AUC`, `PR-AUC`, `KS` trước và sau hiệu chỉnh gần như giữ nguyên.
+- **Kiểm chứng Calibration độc lập trên tập Test (Brier Score & Log-Loss)**:
+  Để đánh giá chất lượng hiệu chỉnh, không dựa vào sự gần nhau của ngưỡng tối ưu mà đo trực tiếp **Brier Score** và **Log-Loss** trên tập Test (xem Bảng 5.3). Hiệu chỉnh bằng `IsotonicRegression` cải thiện mạnh các mô hình bị lệch xác suất thô như `Decision Tree` (`Brier: 0,14665 → 0,05005`, `LogLoss: 0,45731 → 0,18259`), `Random Forest` (`Brier: 0,10328 → 0,04955`, `LogLoss: 0,33847 → 0,18090`), và `Stacking Ensemble` (`Brier: 0,05067 → 0,04903`, `LogLoss: 0,18834 → 0,17727`), trong khi các GBDT đơn lẻ và `CreditHybridNet` vốn đã khá chuẩn xác ngay từ đầu (`Brier ≈ 0,0490`).
 
-### 4.2. Định lý Ngưỡng quyết định tối ưu Bayes theo chi phí (Elkan, 2001)
+### 4.2. Định lý Ngưỡng quyết định tối ưu Bayes cho bài toán 2 quyết định (Elkan, 2001)
 
-- **Định lý 4.2**: Cho bài toán phân loại nhị phân với chi phí duyệt nhầm người vỡ nợ `C_FN > 0` và từ chối nhầm người tốt `C_FP > 0` (chi phí dự đoán đúng bằng `0`). Nếu xác suất hậu nghiệm đã hiệu chỉnh chuẩn, quy tắc cực tiểu hóa kỳ vọng tổn thất chọn quyết định **Từ chối** khi và chỉ khi:
+- **Định lý 4.2**: Cho bài toán quyết định nhị phân gồm **2 lựa chọn** (*Duyệt* hoặc *Từ chối*) với chi phí sai lầm `C_FN > 0` và `C_FP > 0` (chi phí dự đoán đúng bằng `0`). Nếu xác suất hậu nghiệm đã hiệu chỉnh chuẩn, quy tắc cực tiểu hóa kỳ vọng tổn thất chọn **Từ chối** khi và chỉ khi:
 
 $$
 \hat{p}(x) \ge t^{\ast} = \frac{C_{\text{FP}}}{C_{\text{FP}} + C_{\text{FN}}}
 $$
 
-- **Chứng minh**: Với hồ sơ $x$ có xác suất vỡ nợ $\hat{p} = \hat{p}(x)$:
-  - Kỳ vọng chi phí nếu **Duyệt** ($A$): $\mathbb{E}[\text{Cost} \mid A, x] = \hat{p}\,C_{\text{FN}}$.
-  - Kỳ vọng chi phí nếu **Từ chối** ($R$): $\mathbb{E}[\text{Cost} \mid R, x] = (1 - \hat{p})\,C_{\text{FP}}$.
-
-  Chọn Từ chối khi và chỉ khi kỳ vọng chi phí Từ chối không vượt quá kỳ vọng chi phí Duyệt:
+- **Chứng minh**: Với hồ sơ $x$ có xác suất rủi ro $\hat{p} = \hat{p}(x)$, kỳ vọng chi phí nếu **Duyệt** là $\hat{p}\,C_{\text{FN}}$, nếu **Từ chối** là $(1 - \hat{p})\,C_{\text{FP}}$. Chọn Từ chối khi và chỉ khi:
 
 $$
 (1 - \hat{p})\,C_{\text{FP}} \le \hat{p}\,C_{\text{FN}} \iff C_{\text{FP}} \le \hat{p}\,(C_{\text{FP}} + C_{\text{FN}}) \iff \hat{p} \ge \frac{C_{\text{FP}}}{C_{\text{FP}} + C_{\text{FN}}} \qquad \square
 $$
 
-- **Đối chiếu lý thuyết và thực nghiệm trong đồ án**:
-  Với `C_FN = 100` và `C_FP = 5`, công thức lý thuyết cho ngưỡng:
+- **Phân biệt rõ ngưỡng nhị phân và ngưỡng vùng `REVIEW`**:
+  Với `C_FN = 100` và `C_FP = 5`, ngưỡng lý thuyết cho bài toán 2 quyết định là:
 
 $$
 t_{\text{theory}}^{\ast} = \frac{5}{5 + 100} = \frac{1}{21} \approx 0.0476 \;(4.76\%)
 $$
 
-Trong thực nghiệm trên tập Validation, ta tối thiểu hóa hàm tổng thiệt hại rời rạc:
+  Trong thực nghiệm trên tập Validation, ta tối thiểu hóa hàm chi phí nhị phân:
 
 $$
 \text{TotalCost}(t) = C_{\text{FN}} \sum_{i \in \mathcal{D}_{\text{val}}} \mathbb{I}(\hat{p}_i < t \land y_i = 1) + C_{\text{FP}} \sum_{i \in \mathcal{D}_{\text{val}}} \mathbb{I}(\hat{p}_i \ge t \land y_i = 0)
 $$
 
-Nghiệm thực nghiệm thu được cho mô hình mặc định (`Stacking Ensemble`) là **`t_approve = 0.0473` (4,73%)**, khớp rất sát với nghiệm lý thuyết `4,76%`, chứng tỏ `IsotonicRegression` đã hiệu chỉnh xác suất rất tốt. Vùng thẩm định thủ công được xác định bằng:
+  Nghiệm thực nghiệm thu được cho mô hình mặc định (`Stacking Ensemble`) là **`t_approve = 0,0473` (4,73%)**. Trong khi đó, ngưỡng trên của vùng thẩm định thủ công:
 
 $$
 t_{\text{reject}} = \min(3\,t_{\text{approve}},\, 0.99) = 0.1419 \;(14.19\%)
 $$
 
-tạo nên 3 vùng: `APPROVE` (`PD < 4,73%`), `REVIEW` (`4,73% ≤ PD < 14,19%`) và `REJECT` (`PD ≥ 14,19%`).
+  là **quy tắc heuristic thiết kế phân luồng** (không suy ra từ Định lý Bayes 4.2). Hàm chi phí trong `train.py` vẫn tính trên quyết định nhị phân tại `t_approve` (coi mọi hồ sơ có `PD ≥ t_approve`, kể cả vùng `REVIEW`, như bị từ chối). Để chứng minh chính sách 3 vùng tối ưu Bayes thực thụ, cần mô hình hóa thêm chi phí nhân sự thẩm định và xác suất cán bộ tín dụng ra quyết định đúng/sai.
 
 ### 4.3. Lý thuyết Trò chơi Hợp tác: Giá trị Shapley & SHAP (Lundberg & Lee, 2017)
 
-Để giải thích đóng góp của từng đặc trưng $j \in F = \{1, \dots, d\}$ vào dự đoán của mô hình $f(x)$, **SHAP** áp dụng **Giá trị Shapley** (Shapley, 1953) với hàm giá trị kỳ vọng có điều kiện $v_x(S) = \mathbb{E}[f(X) \mid X_S = x_S]$:
+Để phân bổ đóng góp của từng đặc trưng $j \in F = \{1, \dots, d\}$ vào dự đoán của mô hình $f(x)$, **SHAP** áp dụng **Giá trị Shapley** (Shapley, 1953) với hàm giá trị $v_x(S)$:
 
 $$
 \phi_j(f, x) = \sum_{S \subseteq F \setminus \{j\}} \frac{|S|!\,(|F| - |S| - 1)!}{|F|!} \big[v_x(S \cup \{j\}) - v_x(S)\big]
 $$
 
-- **Định lý 4.3 (Tính duy nhất của phân bổ SHAP — Lundberg & Lee, 2017)**:
-  Trong lớp các mô hình giải thích cộng tính $g(z') = \phi_0 + \sum_{j=1}^{|F|} \phi_j z'_j$, công thức Shapley là **nghiệm duy nhất** thỏa mãn đồng thời 4 tiên đề:
-  1. **Local Accuracy (Efficiency)**: tổng các đóng góp cộng giá trị nền $\phi_0 = \mathbb{E}[f(X)]$ bằng đúng dự đoán $f(x)$.
-  2. **Missingness**: đặc trưng vắng mặt có đóng góp bằng `0`.
-  3. **Symmetry**: hai đặc trưng có đóng góp biên như nhau trong mọi liên minh $S$ nhận giá trị Shapley bằng nhau.
-  4. **Consistency (Monotonicity)**: nếu mô hình thay đổi làm đóng góp biên của đặc trưng $j$ tăng hoặc giữ nguyên ở mọi liên minh $S$, thì $\phi_j$ không giảm.
+- **Định lý 4.3 (Tính duy nhất của SHAP — Lundberg & Lee, 2017)**:
+  Trong lớp các mô hình giải thích cộng tính $g(z') = \phi_0 + \sum_{j=1}^{|F|} \phi_j z'_j$, công thức Shapley là **nghiệm duy nhất** thỏa mãn đồng thời **3 tính chất**:
+  1. **Local Accuracy**: tổng các đóng góp cộng giá trị nền $\phi_0 = \mathbb{E}[f(X)]$ bằng đúng dự đoán $f(x)$.
+  2. **Missingness**: đặc trưng vắng mặt (`z'_j = 0`) có đóng góp bằng `0`.
+  3. **Consistency**: nếu mô hình thay đổi làm đóng góp biên của đặc trưng $j$ tăng hoặc giữ nguyên ở mọi tập con $S$, thì $\phi_j$ không giảm.
 
-- **Mệnh đề 4.4 (Hệ quả cho mô hình tuyến tính & Thuật toán TreeSHAP)**:
-  - Với mô hình tuyến tính $f(z) = w^\top z + b$ trên các biến độc lập đã chuẩn hóa có $\mathbb{E}[Z_j] = 0$, giá trị Shapley rút gọn thành $\phi_j = w_j z_j$ (cài đặt trong `_shap_values_for_row` của `main.py`, kèm hiển thị giá trị gốc từ `_display_frame`).
-  - Với cây quyết định, thuật toán **TreeSHAP** tính chính xác toàn bộ tổng tổ hợp trong thời gian đa thức $O(T L D^2)$ ($T$ cây, $L$ lá tối đa, $D$ độ sâu tối đa). Với hai mô hình gộp (`Stacking Ensemble` và `CreditHybridNet`), hệ thống dùng **TreeSHAP xấp xỉ** trên thành phần `XGBoost` bên trong để đảm bảo phản hồi thời gian thực.
+  *(Lưu ý: 4 tiên đề cổ điển của Shapley (1953) gồm Efficiency, Symmetry, Dummy và Additivity; riêng Lundberg & Lee (2017) chứng minh tính duy nhất của SHAP bằng 3 thuộc tính nêu trên.)*
+
+- **Phạm vi và giới hạn giải thích trong hệ thống**:
+  - Với cây đơn lẻ (`XGBoost`, `LightGBM`, `CatBoost`, `Random Forest`, `Decision Tree`): dùng **TreeSHAP** tính chính xác trong thời gian đa thức $O(T L D^2)$.
+  - Với `Logistic Regression`: dùng công thức đóng góp tuyến tính $\phi_j = w_j z_j$ theo **mốc tham chiếu chuẩn hóa `z = 0`** (tương ứng cách phân bổ *interventional* dưới giả định độc lập đặc trưng; nếu xét phụ thuộc tương quan giữa các biến, giá trị SHAP có thể phân bổ khác). Hệ thống tách bước chuẩn hóa khi hiển thị để in ra giá trị đặc trưng gốc cho người dùng.
+  - Với hai mô hình gộp (`Stacking Ensemble` và `CreditHybridNet`): dùng **TreeSHAP xấp xỉ** trên thành phần `XGBoost` bên trong (không giải thích toàn bộ ensemble), được ghi chú rõ qua trường `explanationMethod` trên Web/API.
 
 ---
 
@@ -273,13 +268,7 @@ $$
 **1. ROC-AUC và Mệnh đề tương đương Mann–Whitney U:**
 
 $$
-\text{TPR}(t) = \frac{\text{TP}(t)}{\text{TP}(t) + \text{FN}(t)}, \qquad \text{FPR}(t) = \frac{\text{FP}(t)}{\text{FP}(t) + \text{TN}(t)}, \qquad \text{ROC-AUC} = \int_{0}^{1} \text{TPR}(\text{FPR}^{-1}(u))\,du
-$$
-
-- **Mệnh đề 5.1**: `ROC-AUC` bằng xác suất mô hình xếp điểm một hồ sơ vỡ nợ ngẫu nhiên $X^+$ cao hơn một hồ sơ trả tốt ngẫu nhiên $X^-$ (tương đương thống kê Mann–Whitney U chuẩn hóa):
-
-$$
-\text{ROC-AUC} = \mathbb{P}\big(s(X^+) > s(X^-)\big) + \frac{1}{2}\mathbb{P}\big(s(X^+) = s(X^-)\big)
+\text{TPR}(t) = \frac{\text{TP}(t)}{\text{TP}(t) + \text{FN}(t)}, \qquad \text{FPR}(t) = \frac{\text{FP}(t)}{\text{FP}(t) + \text{TN}(t)}, \qquad \text{ROC-AUC} = \mathbb{P}\big(s(X^+) > s(X^-)\big) + \frac{1}{2}\mathbb{P}\big(s(X^+) = s(X^-)\big)
 $$
 
 **2. PR-AUC (Average Precision), Thống kê Kolmogorov–Smirnov (KS) và Recall@20%:**
@@ -292,49 +281,60 @@ $$
 \text{Recall@20\%} = \frac{\sum_{i=1}^{\lfloor 0.2 N \rfloor} y_{\pi(i)}}{\sum_{i=1}^{N} y_i}
 $$
 
-*(Với mức cơ sở ngẫu nhiên của `PR-AUC` bằng tỷ lệ lớp dương `π ≈ 0,0668`, và $\pi(1), \dots, \pi(N)$ là thứ tự sắp xếp giảm dần theo điểm rủi ro.)*
+*(Với mức cơ sở ngẫu nhiên của `PR-AUC` là `π = 0,0668`, và $\pi(1), \dots, \pi(N)$ là thứ tự sắp xếp giảm dần theo điểm rủi ro.)*
 
-**3. Kiểm định Khoảng tin cậy & So sánh cặp bằng Paired Percentile Bootstrap (`B = 500`):**
+**3. Kiểm định Khoảng tin cậy & So sánh cặp bằng Paired Percentile Bootstrap (`B = 2.000`):**
 
-Ở mỗi vòng $b = 1, \dots, 500$, lấy mẫu ngẫu nhiên **có hoàn lại** đúng `N = 22.500` chỉ số từ tập Test (dùng chung một bộ chỉ số cho mọi mô hình để giảm phương sai so sánh cặp):
+Ở mỗi vòng $b = 1, \dots, 2000$, lấy mẫu ngẫu nhiên **có hoàn lại** đúng `N = 22.500` chỉ số từ tập Test (dùng chung một bộ chỉ số cho mọi mô hình để giảm phương sai so sánh cặp):
 
 $$
 \text{CI}_{95\%}(\theta_m) = \big[\theta_{m,(2.5\%)}^{\ast},\, \theta_{m,(97.5\%)}^{\ast}\big], \qquad \Delta^{(b)} = \theta_A^{\ast(b)} - \theta_B^{\ast(b)}, \qquad \text{CI}_{95\%}(\Delta) = \big[\Delta_{(2.5\%)}^{\ast},\, \Delta_{(97.5\%)}^{\ast}\big]
 $$
 
-Chênh lệch có ý nghĩa thống kê ở mức `α = 0,05` khi và chỉ khi `0 ∉ CI_95%(Δ)`.
+Khi `0 ∉ CI_95%(Δ)`, ta đủ bằng chứng bác bỏ giả thuyết không ($H_0: \theta_A = \theta_B$) ở mức ý nghĩa `α = 0,05`. Ngược lại, khi `0 ∈ CI_95%(Δ)`, ta kết luận **chưa đủ bằng chứng bác bỏ giả thuyết bằng nhau** ở mức ý nghĩa 5% (không suy diễn thành chứng minh hai mô hình tương đương nhau).
 
-### 5.2. Thí nghiệm Ablation cho `CreditHybridNet` (chọn thiết kế trên Validation)
+### 5.2. Thí nghiệm Ablation đầy đủ & bỏ riêng từng đặc trưng cho `CreditHybridNet`
 
 | Biến thể Ablation | Val PR-AUC | Test ROC-AUC | Test PR-AUC | Ghi chú |
 |---|---:|---:|---:|---|
-| **`Hybrid + 3 đặc trưng tài chính (đầy đủ)`** | **0.3999** | 0.8661 | 0.4019 | **Được chọn theo Val PR-AUC** |
-| `Hybrid không có 3 đặc trưng tài chính` | 0.3992 | 0.8662 | 0.4024 | Bỏ `DomainFeatureTransformer` |
-| `XGBoost + 3 đặc trưng tài chính` | 0.4002 | 0.8658 | 0.3992 | Cải thiện Val PR-AUC so với XGBoost gốc |
-| `XGBoost (không có đặc trưng mới)` | 0.3972 | 0.8657 | 0.3989 | Mô hình đơn lẻ cơ sở |
+| **`Hybrid + 3 đặc trưng tài chính (đầy đủ)`** | **0.3999** | 0.8661 | 0.4019 | **Được chọn theo quy tắc so với bản không có 3 đặc trưng trên Validation** |
+| `Hybrid bỏ WeightedPastDue` | 0.3995 | 0.8661 | 0.4010 | Bỏ `WeightedPastDue` làm giảm cả Val & Test PR-AUC |
+| `Hybrid bỏ DisposableIncomePerPerson` | **0.4015** | 0.8661 | **0.4025** | Bỏ biến này đạt Val PR-AUC cao nhất trong nhóm Ablation |
+| `Hybrid bỏ UtilizationPerLine` | 0.4006 | **0.8663** | 0.4012 | Giảm nhẹ Test PR-AUC |
+| `Hybrid không có 3 đặc trưng tài chính` | 0.3992 | 0.8662 | **0.4025** | Bản 13 đặc trưng từ `CleanTransformer` |
+| `XGBoost (không có đặc trưng mới)` | 0.3972 | 0.8657 | 0.3989 | Mô hình đơn lẻ 13 đặc trưng |
+| `XGBoost + 3 đặc trưng tài chính` | 0.4002 | 0.8658 | 0.3992 | Cải thiện Val PR-AUC (+0.0030) nhưng Test gần như giữ nguyên |
 
-**Nhận xét Ablation**: Việc bổ sung 3 đặc trưng tài chính giúp cải thiện `Val PR-AUC` cho cả `XGBoost` đơn lẻ (`0.3972 → 0.4002`) và kiến trúc Hybrid (`0.3992 → 0.3999`), nên biến thể đầy đủ được chọn một cách khách quan từ tập Validation. Trên tập Test, chênh lệch giữa có và không có 3 đặc trưng ở mô hình gộp là rất nhỏ (`0.4019` so với `0.4024`), cho thấy tổ hợp 3 họ GBDT sâu đã tự học được phần lớn tương tác phi tuyến từ 13 biến gốc.
+**Nhận xét Ablation**:
+- Trên tập Validation, biến thể đầy đủ (`0.3999`) cao hơn bản bỏ cả 3 đặc trưng (`0.3992`), nên được chọn theo đúng quy trình không nhìn trộm Test.
+- Tuy nhiên, kết quả bỏ riêng từng đặc trưng trên tập Test cho thấy **lợi ích tổng quát hóa của cả 3 đặc trưng chưa được chứng minh rõ ràng trên Test**: bản bỏ cả 3 đặc trưng và bản bỏ `DisposableIncomePerPerson` đều đạt `Test PR-AUC = 0,4025` (nhỉnh hơn `0,4019` của bản đầy đủ). Riêng `WeightedPastDue` là biến duy nhất khi bỏ đi khiến cả `Val PR-AUC` (`0,3999 → 0,3995`) lẫn `Test PR-AUC` (`0,4019 → 0,4010`) đều giảm.
 
-### 5.3. Bảng đối chứng trên tập Test (22.500 hồ sơ, Bootstrap 500 lần cho KTC 95%)
+### 5.3. Bảng đối chứng trên tập Test (22.500 hồ sơ, Bootstrap 2.000 lần cho KTC 95%)
 
-| Mô hình | Nhóm | Val PR-AUC | Test ROC-AUC [KTC 95%] | Test PR-AUC [KTC 95%] | KS | Recall@20% | Chi phí |
-|---|---|---:|---|---|---:|---:|---:|
-| **CatBoost** | GBDT hiện đại | 0.3995 | 0.8663 [0.8567–0.8767] | **0.4027** [0.3754–0.4287] | 0.5756 | 73.1% | 53,140 |
-| **Stacking Ensemble** *(mặc định)* | Ensemble | **0.4002** | **0.8664** [0.8568–0.8768] | 0.4020 [0.3748–0.4302] | 0.5776 | 73.3% | 53,025 |
-| **`CreditHybridNet` (Đề xuất)** | Đề xuất | 0.3999 | 0.8661 [0.8567–0.8765] | 0.4019 [0.3755–0.4296] | 0.5755 | 73.5% | 53,255 |
-| **LightGBM** | GBDT hiện đại | 0.3992 | 0.8650 [0.8555–0.8752] | 0.4007 [0.3745–0.4290] | 0.5764 | **73.5%** | **52,215** |
-| **XGBoost (Tuned)** | GBDT hiện đại | 0.3972 | 0.8657 [0.8560–0.8760] | 0.3989 [0.3715–0.4274] | **0.5783** | 72.9% | 53,015 |
-| Random Forest | Baseline | 0.3913 | 0.8592 [0.8494–0.8700] | 0.3893 [0.3622–0.4162] | 0.5690 | 72.4% | 54,835 |
-| Logistic Regression | Baseline | 0.3728 | 0.8493 [0.8389–0.8600] | 0.3788 [0.3544–0.4052] | 0.5406 | 69.3% | 58,065 |
-| Decision Tree | Baseline | 0.3652 | 0.8520 [0.8416–0.8636] | 0.3661 [0.3401–0.3936] | 0.5557 | 71.3% | 55,690 |
+| Mô hình | Nhóm | Val PR-AUC | Test ROC-AUC [KTC 95%] | Test PR-AUC [KTC 95%] | KS | Recall@20% | Brier (Raw → Cal) | LogLoss (Raw → Cal) | Chi phí |
+|---|---|---:|---|---|---:|---:|---|---|---:|
+| **CatBoost** | GBDT hiện đại | 0.3995 | 0.8663 [0.8565–0.8759] | **0.4027** [0.3763–0.4295] | 0.5756 | 73.1% | 0.04896 → 0.04899 | 0.17720 → 0.17772 | 53,140 |
+| **Stacking Ensemble** *(mặc định)* | Ensemble | **0.4002** | **0.8664** [0.8567–0.8760] | 0.4020 [0.3758–0.4297] | 0.5776 | 73.3% | 0.05067 → 0.04903 | 0.18834 → **0.17727** | 53,025 |
+| **`CreditHybridNet` (Đề xuất)** | Đề xuất | 0.3999 | 0.8661 [0.8565–0.8759] | 0.4019 [0.3758–0.4292] | 0.5749 | 73.5% | **0.04898 → 0.04896** | **0.17721 → 0.17727** | 53,120 |
+| **LightGBM** | GBDT hiện đại | 0.3992 | 0.8650 [0.8554–0.8747] | 0.4007 [0.3746–0.4277] | 0.5764 | **73.5%** | 0.04905 → 0.04902 | 0.17758 → 0.17742 | **52,215** |
+| **XGBoost** | GBDT hiện đại | 0.3972 | 0.8657 [0.8560–0.8753] | 0.3989 [0.3727–0.4259] | **0.5783** | 72.9% | 0.04904 → 0.04908 | 0.17742 → 0.17769 | 53,015 |
+| Random Forest | Baseline | 0.3913 | 0.8592 [0.8490–0.8693] | 0.3893 [0.3636–0.4158] | 0.5690 | 72.4% | 0.10328 → 0.04955 | 0.33847 → 0.18090 | 54,835 |
+| Logistic Regression | Baseline | 0.3728 | 0.8493 [0.8388–0.8601] | 0.3788 [0.3529–0.4050] | 0.5406 | 69.3% | 0.05084 → 0.05037 | 0.18665 → 0.18497 | 58,065 |
+| Decision Tree | Baseline | 0.3652 | 0.8520 [0.8414–0.8628] | 0.3661 [0.3408–0.3916] | 0.5557 | 71.3% | 0.14665 → 0.05005 | 0.45731 → 0.18259 | 55,690 |
 
-### 5.4. Kết quả kiểm định cặp & Phân tích chi phí
-- **So với cả 3 mô hình Baseline**: Khoảng tin cậy 95% của hiệu số `PR-AUC` và `ROC-AUC` đều **dương hoàn toàn** (có ý nghĩa thống kê ở mức 95%):
-  - Hơn `Logistic Regression`: `ΔPR-AUC ∈ [+0.0114, +0.0337]`, `ΔROC-AUC ∈ [+0.0127, +0.0209]`.
-  - Hơn `Decision Tree`: `ΔPR-AUC ∈ [+0.0255, +0.0460]`, `ΔROC-AUC ∈ [+0.0101, +0.0179]`.
-  - Hơn `Random Forest`: `ΔPR-AUC ∈ [+0.0055, +0.0196]`, `ΔROC-AUC ∈ [+0.0046, +0.0094]`.
-- **So với nhóm GBDT hiện đại & Stacking Ensemble**: Tất cả khoảng tin cậy 95% của hiệu số đều chứa `0` (ví dụ so với `Stacking Ensemble`: `ΔPR-AUC ∈ [-0.0032, +0.0030]`; so với `XGBoost`: `ΔPR-AUC ∈ [-0.0008, +0.0069]`). Như vậy, **5 mô hình dẫn đầu đạt hiệu năng tương đương nhau về mặt thống kê** quanh trần ~`0.865–0.866` ROC-AUC của tập dữ liệu 10 đặc trưng này. Điểm giá trị thêm của `CreditHybridNet` là cung cấp trực tiếp các biến tài chính dễ diễn giải nghiệp vụ và tỷ lệ đẩy vào vùng `REVIEW` gọn hơn (`16,34%` so với `21,36%` của `Stacking Ensemble`).
-- **Phân tích chi phí và giả định**: So với hai chiến lược ngây thơ **Duyệt tất cả** (`150,400`) và **Từ chối tất cả** (`104,980`), mô hình mặc định (`Stacking Ensemble`) đưa chi phí xuống **`53,025`** (giảm **49,5%**). Lưu ý: con số này tính tại ngưỡng nhị phân `t_approve` (coi mọi hồ sơ có `PD ≥ t_approve`, kể cả vùng `REVIEW`, như bị từ chối khi chưa có quyết định của con người), chưa cộng chi phí nhân sự thẩm định và tỷ lệ `100 : 5` là giả định mô phỏng.
+### 5.4. Kết quả kiểm định cặp (2.000 lần Bootstrap) & Phân tích chi phí
+- **So với cả 3 mô hình Baseline**: Khoảng tin cậy 95% của hiệu số `PR-AUC` và `ROC-AUC` đều **dương hoàn toàn** (`0 ∉ CI_95%(Δ)`), cho thấy `CreditHybridNet` vượt có ý nghĩa thống kê ở mức 5%:
+  - Hơn `Logistic Regression`: `ΔPR-AUC ∈ [+0.0121, +0.0338]`, `ΔROC-AUC ∈ [+0.0125, +0.0209]`.
+  - Hơn `Decision Tree`: `ΔPR-AUC ∈ [+0.0253, +0.0461]`, `ΔROC-AUC ∈ [+0.0102, +0.0181]`.
+  - Hơn `Random Forest`: `ΔPR-AUC ∈ [+0.0052, +0.0199]`, `ΔROC-AUC ∈ [+0.0045, +0.0096]`.
+- **So với nhóm GBDT hiện đại & Stacking Ensemble**: Tất cả khoảng tin cậy 95% của hiệu số đều chứa `0`:
+  - So với `XGBoost`: `ΔPR-AUC ∈ [-0.0011, +0.0069]`, `ΔROC-AUC ∈ [-0.0005, +0.0014]`.
+  - So với `LightGBM`: `ΔPR-AUC ∈ [-0.0030, +0.0051]`, `ΔROC-AUC ∈ [0.0000, +0.0023]`.
+  - So với `CatBoost`: `ΔPR-AUC ∈ [-0.0051, +0.0034]`, `ΔROC-AUC ∈ [-0.0012, +0.0009]`.
+  - So với `Stacking Ensemble`: `ΔPR-AUC ∈ [-0.0032, +0.0030]`, `ΔROC-AUC ∈ [-0.0010, +0.0005]`.
+
+  *Kết luận chuẩn mực*: Kết quả *paired bootstrap* **chưa cung cấp đủ bằng chứng** để khẳng định `CreditHybridNet` vượt trội hơn hoặc kém hơn các mô hình GBDT hiện đại và `Stacking Ensemble` ở mức ý nghĩa 5%. Các kết quả cho thấy hiệu năng của 5 mô hình này khá gần nhau trên tập Test (`ROC-AUC` quanh `0,8650–0,8664`), trong đó `CreditHybridNet` có tỷ lệ hồ sơ rơi vào vùng `REVIEW` gọn hơn (`16,34%` so với `21,36%` của `Stacking Ensemble`).
+- **Phân tích chi phí và giả định**: So với hai chiến lược ngây thơ **Duyệt tất cả** (`150.400`) và **Từ chối tất cả** (`104.980`), mô hình mặc định (`Stacking Ensemble`) có tổng thiệt hại `53.025` (giảm `49,49%`). Lưu ý: con số này tính tại ngưỡng nhị phân `t_approve` (coi mọi hồ sơ có `PD ≥ t_approve`, kể cả vùng `REVIEW`, như bị từ chối khi chưa có quyết định của con người), chưa cộng chi phí nhân sự thẩm định và tỷ lệ `100 : 5` là giả định mô phỏng.
 
 ![Hình 1: Đường cong ROC và Precision-Recall trên tập Validation](outputs/roc_pr_validation.png)
 
@@ -366,17 +366,17 @@ flowchart LR
 ## 7. Hạn chế và Hướng phát triển
 
 1. **Hạn chế hiện tại**:
-   - Thử nghiệm mới thực hiện trên **1 lần chia dữ liệu cố định (`SEED = 42`)** của bộ dữ liệu Mỹ năm 2011; cần kiểm chứng thêm bằng Repeated Stratified K-Fold và dữ liệu tín dụng gần đây hơn trước khi áp dụng thực tế.
-   - Giải thích SHAP cho mô hình Ensemble hiện là xấp xỉ qua thành phần `XGBoost`.
-   - Hàm chi phí chưa mô hình hóa riêng chi phí nhân sự thẩm định vùng `REVIEW` và sự phụ thuộc của thiệt hại vào quy mô từng khoản vay (*Exposure at Default*).
+   - Thử nghiệm mới thực hiện trên **1 lần chia dữ liệu cố định (`SEED = 42`)** của bộ dữ liệu Mỹ năm 2011; cần kiểm chứng thêm bằng Repeated Stratified K-Fold.
+   - Giải thích SHAP cho mô hình Ensemble hiện là xấp xỉ qua thành phần `XGBoost`; còn `Logistic Regression` dùng đóng góp tuyến tính interventional theo mốc `z = 0`.
+   - Ngưỡng `t_reject` hiện mang tính heuristic, chưa tối ưu Bayes bằng hàm chi phí đầy đủ cho 3 hành động (tính thêm chi phí nhân sự và sai số thẩm định thủ công).
 2. **Hướng phát triển**:
-   - Thử nghiệm nhóm *Tabular Foundation Models* (`TabPFN v2`, `TabICL`) trên các phân khúc danh mục ít dữ liệu.
-   - Bổ sung theo dõi dịch chuyển phân phối (*Population Stability Index — PSI*) và cơ chế học lại từ kết quả thẩm định thực tế.
+   - Mở rộng thực nghiệm sang *Tabular Foundation Models* (`TabPFN-3`, `TabICLv2`) trên hạ tầng GPU để đối chứng trực tiếp với GBDT.
+   - Xây dựng hàm chi phí 3 hành động cho vùng `REVIEW` và bổ sung theo dõi dịch chuyển phân phối (*PSI*).
 
 ---
 
 ## Tài liệu tham khảo
-1. Baesens, B., Goethals, A., Lessmann, S., et al. (05/2026). *Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison*. arXiv:2605.18147.
+1. Baesens, B., Goethals, A., Lessmann, S., et al. (2026). *Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison* (preprint: *Foundation Models for Credit Risk Prediction: A Game Changer?*). arXiv:2605.18147.
 2. Chen, T., & Guestrin, C. (2016). *XGBoost: A Scalable Tree Boosting System*. KDD.
 3. Elkan, C. (2001). *The Foundations of Cost-Sensitive Learning*. IJCAI.
 4. Lundberg, S. M., & Lee, S.-I. (2017). *A Unified Approach to Interpreting Model Predictions*. NeurIPS.

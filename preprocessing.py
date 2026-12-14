@@ -8,6 +8,7 @@ from scipy.special import logit
 from sklearn.base import BaseEstimator, ClassifierMixin, TransformerMixin, clone
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
+from sklearn.pipeline import Pipeline as SkPipeline
 from xgboost import XGBClassifier
 
 LATE_COLS = [
@@ -118,7 +119,11 @@ class CleanTransformer(BaseEstimator, TransformerMixin):
 class DomainFeatureTransformer(BaseEstimator, TransformerMixin):
     """Generate financial domain features from cleaned credit attributes."""
 
+    def __init__(self, drop_features: tuple[str, ...] = ()):
+        self.drop_features = drop_features
+
     def fit(self, X, y=None):
+        self.is_fitted_ = True
         return self
 
     def transform(self, X):
@@ -137,14 +142,29 @@ class DomainFeatureTransformer(BaseEstimator, TransformerMixin):
             income * np.clip(1.0 - np.minimum(debt_ratio, 1.5), 0.0, 1.0)
         ) / (deps + 1.0)
         df["UtilizationPerLine"] = util / (open_lines + 1.0)
+        if self.drop_features:
+            df = df.drop(columns=list(self.drop_features), errors="ignore")
         return df
 
 
 class UncertaintyHybridEstimator(BaseEstimator, ClassifierMixin):
-    """Logit-space OOF hybrid combining XGBoost, LightGBM, and CatBoost with inter-model disagreement."""
+    """Logit-space OOF Logistic Stacking combining XGBoost, LightGBM, and CatBoost with per-fold preprocessing."""
 
-    def __init__(self, random_state: int = 42):
+    def __init__(
+        self,
+        random_state: int = 42,
+        use_domain_features: bool = False,
+        drop_domain_features: tuple[str, ...] = (),
+    ):
         self.random_state = random_state
+        self.use_domain_features = use_domain_features
+        self.drop_domain_features = drop_domain_features
+
+    def _make_prep(self) -> SkPipeline:
+        steps = [("clean", CleanTransformer())]
+        if self.use_domain_features:
+            steps.append(("domain", DomainFeatureTransformer(self.drop_domain_features)))
+        return SkPipeline(steps)
 
     def _make_base_models(self):
         rs = self.random_state
@@ -209,8 +229,10 @@ class UncertaintyHybridEstimator(BaseEstimator, ClassifierMixin):
 
         skf = StratifiedKFold(n_splits=3, shuffle=True, random_state=self.random_state)
         for tr_idx, va_idx in skf.split(X_df, y_arr):
-            X_tr, y_tr = X_df.iloc[tr_idx], y_arr[tr_idx]
-            X_va = X_df.iloc[va_idx]
+            prep_fold = self._make_prep()
+            X_tr = prep_fold.fit_transform(X_df.iloc[tr_idx], y_arr[tr_idx])
+            X_va = prep_fold.transform(X_df.iloc[va_idx])
+            y_tr = y_arr[tr_idx]
             for m_idx, (_, est) in enumerate(base_specs):
                 cloned = clone(est)
                 cloned.fit(X_tr, y_tr)
@@ -219,17 +241,19 @@ class UncertaintyHybridEstimator(BaseEstimator, ClassifierMixin):
         self.meta_ = LogisticRegression(C=1.0, max_iter=1000)
         self.meta_.fit(self._meta_features(oof_probs), y_arr)
 
+        self.prep_ = self._make_prep().fit(X_df, y_arr)
+        X_full = self.prep_.transform(X_df)
         self.estimators_ = {}
         for name, est in base_specs:
             fitted = clone(est)
-            fitted.fit(X_df, y_arr)
+            fitted.fit(X_full, y_arr)
             self.estimators_[name] = fitted
 
         self.named_estimators_ = self.estimators_
         return self
 
     def predict_proba(self, X):
-        X_df = pd.DataFrame(X)
+        X_df = self.prep_.transform(pd.DataFrame(X))
         probs = np.column_stack([est.predict_proba(X_df)[:, 1] for est in self.estimators_.values()])
         return self.meta_.predict_proba(self._meta_features(probs))
 
@@ -239,6 +263,13 @@ class UncertaintyHybridEstimator(BaseEstimator, ClassifierMixin):
 
 def transform_only(pipe, X_raw: pd.DataFrame, features: list[str] | None = None) -> pd.DataFrame:
     """Run pipeline preprocessing steps (excluding SMOTE and final estimator)."""
+    clf = pipe.steps[-1][1]
+    if hasattr(clf, "prep_"):
+        return pd.DataFrame(clf.prep_.transform(X_raw))
+    if hasattr(clf, "named_estimators_") and "xgb" in clf.named_estimators_:
+        xgb_member = clf.named_estimators_["xgb"]
+        if hasattr(xgb_member, "named_steps") and "clean" in xgb_member.named_steps:
+            return pd.DataFrame(xgb_member.named_steps["clean"].transform(X_raw))
     Xt = X_raw
     for _, step in pipe.steps[:-1]:
         if hasattr(step, "transform"):
