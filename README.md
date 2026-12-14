@@ -16,6 +16,7 @@
 - `main.py`: FastAPI backend (`/`, `/health`, `/predict`, `/reviews`, `/history`, `/comparison`, `/summary`).
 - `static/index.html`: Giao diện Web chấm điểm, hàng chờ `REVIEW`, lịch sử SQLite và bảng đối chứng.
 - `Dockerfile` & `.dockerignore`: Đóng gói container chạy độc lập.
+- `[Bao_Cao_Do_An_Credit_Scoring.md](Bao_Cao_Do_An_Credit_Scoring.md)` & `Bao_Cao_Do_An_Credit_Scoring.docx`: Báo cáo đồ án đầy đủ (công thức toán học, định lý, kết quả Bootstrap 95% CI, Ablation và sơ đồ kiến trúc).
 
 ## Cách chạy nhanh
 
