@@ -144,7 +144,7 @@ $$
 Đặt tổng đạo hàm trên tập mẫu thuộc lá $j$ là $G_j$ (tổng các $g_i$) và $H_j$ (tổng các $h_i$). Vì $H_j + \lambda > 0$, lấy đạo hàm theo $w_j$ và cho bằng $0$ cho nghiệm tối ưu đóng duy nhất và công thức **Split Gain**:
 
 $$
-w_j^* = -\frac{G_j}{H_j + \lambda}, \qquad \mathcal{L}_{\text{split}} = \frac{1}{2}\left[\frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L + G_R)^2}{H_L + H_R + \lambda}\right] - \gamma
+w_j^{\ast} = -\frac{G_j}{H_j + \lambda}, \qquad \mathcal{L}_{\text{split}} = \frac{1}{2}\left[\frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L + G_R)^2}{H_L + H_R + \lambda}\right] - \gamma
 $$
 
 - **Khác biệt kiến trúc giữa 3 mô hình GBDT hiện đại** (ra đời 2016–2017, được dùng làm benchmark đối chứng mạnh nhất trong khảo sát *Baesens et al., arXiv:2605.18147, 05/2026*):
@@ -211,7 +211,7 @@ $$
 - **Định lý 4.2**: Cho bài toán phân loại nhị phân với chi phí duyệt nhầm người vỡ nợ `C_FN > 0` và từ chối nhầm người tốt `C_FP > 0` (chi phí dự đoán đúng bằng `0`). Nếu xác suất hậu nghiệm đã hiệu chỉnh chuẩn, quy tắc cực tiểu hóa kỳ vọng tổn thất chọn quyết định **Từ chối** khi và chỉ khi:
 
 $$
-\hat{p}(x) \ge t^* = \frac{C_{\text{FP}}}{C_{\text{FP}} + C_{\text{FN}}}
+\hat{p}(x) \ge t^{\ast} = \frac{C_{\text{FP}}}{C_{\text{FP}} + C_{\text{FN}}}
 $$
 
 - **Chứng minh**: Với hồ sơ $x$ có xác suất vỡ nợ $\hat{p} = \hat{p}(x)$:
@@ -228,7 +228,7 @@ $$
   Với `C_FN = 100` và `C_FP = 5`, công thức lý thuyết cho ngưỡng:
 
 $$
-t_{\text{theory}}^* = \frac{5}{5 + 100} = \frac{1}{21} \approx 0.0476 \;(4.76\%)
+t_{\text{theory}}^{\ast} = \frac{5}{5 + 100} = \frac{1}{21} \approx 0.0476 \;(4.76\%)
 $$
 
 Trong thực nghiệm trên tập Validation, ta tối thiểu hóa hàm tổng thiệt hại rời rạc:
@@ -299,7 +299,7 @@ $$
 Ở mỗi vòng $b = 1, \dots, 500$, lấy mẫu ngẫu nhiên **có hoàn lại** đúng `N = 22.500` chỉ số từ tập Test (dùng chung một bộ chỉ số cho mọi mô hình để giảm phương sai so sánh cặp):
 
 $$
-\text{CI}_{95\%}(\theta_m) = \big[\theta_{m,(2.5\%)}^*,\, \theta_{m,(97.5\%)}^*\big], \qquad \Delta^{(b)} = \theta_A^{*(b)} - \theta_B^{*(b)}, \qquad \text{CI}_{95\%}(\Delta) = \big[\Delta_{(2.5\%)}^*,\, \Delta_{(97.5\%)}^*\big]
+\text{CI}_{95\%}(\theta_m) = \big[\theta_{m,(2.5\%)}^{\ast},\, \theta_{m,(97.5\%)}^{\ast}\big], \qquad \Delta^{(b)} = \theta_A^{\ast(b)} - \theta_B^{\ast(b)}, \qquad \text{CI}_{95\%}(\Delta) = \big[\Delta_{(2.5\%)}^{\ast},\, \Delta_{(97.5\%)}^{\ast}\big]
 $$
 
 Chênh lệch có ý nghĩa thống kê ở mức `α = 0,05` khi và chỉ khi `0 ∉ CI_95%(Δ)`.
