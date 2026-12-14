@@ -12,6 +12,7 @@
   },
   "recall_at_threshold": 0.8517,
   "precision_at_threshold": 0.1725,
+  "review_rate": 0.2136,
   "cost": {
     "model": 53025,
     "approve_all": 150400,

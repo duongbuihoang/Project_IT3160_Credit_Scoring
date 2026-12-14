@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, Field
 import shap
+from sklearn.preprocessing import StandardScaler
 
 from preprocessing import API_TO_COL, LABELS_VI, prepare, transform_only
 
@@ -80,20 +81,39 @@ def _load_bundle(path: Path) -> dict:
         return joblib.load(path)
 
 
+EXPLAIN_NOTES = {
+    "ensemble": "TreeSHAP xấp xỉ: chỉ giải thích thành phần XGBoost bên trong ensemble, không phải toàn bộ ensemble.",
+    "tree": "TreeSHAP chính xác cho mô hình cây.",
+    "linear": "Đóng góp tuyến tính (hệ số × giá trị đã chuẩn hóa), tương đương SHAP tuyến tính.",
+    None: "Không có giải thích cho mô hình này.",
+}
+
+
 def _build_explainer(pipeline):
+    """Return (kind, explainer, note_key)."""
     clf = pipeline.steps[-1][1]
-    # For StackingClassifier, use its XGBoost base estimator for fast TreeSHAP attribution.
+    # Ensembles (StackingClassifier / UncertaintyHybridEstimator): approximate with the XGBoost member.
     if hasattr(clf, "named_estimators_") and "xgb" in clf.named_estimators_:
-        return ("tree", shap.TreeExplainer(clf.named_estimators_["xgb"]))
+        return ("tree", shap.TreeExplainer(clf.named_estimators_["xgb"]), "ensemble")
     if hasattr(clf, "get_booster") or hasattr(clf, "booster_") or hasattr(clf, "tree_") or hasattr(clf, "estimators_") or clf.__class__.__name__ == "CatBoostClassifier":
-        return ("tree", shap.TreeExplainer(clf))
+        return ("tree", shap.TreeExplainer(clf), "tree")
     if hasattr(clf, "coef_"):
-        return ("linear", clf)
-    return (None, None)
+        return ("linear", clf, "linear")
+    return (None, None, None)
+
+
+def _display_frame(pipeline, raw: pd.DataFrame) -> pd.DataFrame:
+    """Human-readable feature values: run preprocessing steps but skip scaling (and SMOTE)."""
+    Xd = raw
+    for _, step in pipeline.steps[:-1]:
+        if isinstance(step, StandardScaler) or not hasattr(step, "transform"):
+            continue
+        Xd = step.transform(Xd)
+    return pd.DataFrame(Xd)
 
 
 def _shap_values_for_row(explainer_entry, Xt: pd.DataFrame) -> Optional[np.ndarray]:
-    kind, obj = explainer_entry
+    kind, obj = explainer_entry[0], explainer_entry[1]
     if kind == "tree":
         sv = obj.shap_values(Xt)
         if isinstance(sv, list):
@@ -173,6 +193,7 @@ class PredictionResponse(BaseModel):
     decision: Literal["APPROVE", "REVIEW", "REJECT"]
     reviewStatus: str
     topReasons: list[str]
+    explanationMethod: str
 
 
 class ReviewDecisionRequest(BaseModel):
@@ -301,7 +322,7 @@ def predict(payload: CreditApplication):
     t_approve = float(entry["t_approve"])
     t_reject = float(entry["t_reject"])
     features = state["features"]
-    explainer_entry = state["explainers"].get(selected_name, (None, None))
+    explainer_entry = state["explainers"].get(selected_name, (None, None, None))
 
     data = payload.model_dump()
     row = {API_TO_COL[k]: v for k, v in data.items() if k in API_TO_COL}
@@ -322,7 +343,7 @@ def predict(payload: CreditApplication):
     sv = _shap_values_for_row(explainer_entry, Xt)
     if sv is not None:
         xt_cols = list(Xt.columns)
-        shown_row = Xt.iloc[0]
+        shown_row = _display_frame(pipeline, raw).iloc[0]  # original (unscaled) values for display
         top_idx = [i for i in np.argsort(-sv)[:3] if sv[i] > 0]
         reasons = [
             f"{LABELS_VI.get(xt_cols[i], xt_cols[i])}: {round(float(shown_row[xt_cols[i]]), 2):g}"
@@ -369,4 +390,5 @@ def predict(payload: CreditApplication):
         decision=decision,
         reviewStatus=review_status,
         topReasons=final_reasons,
+        explanationMethod=EXPLAIN_NOTES[explainer_entry[2]],
     )

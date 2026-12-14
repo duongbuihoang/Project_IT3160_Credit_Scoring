@@ -260,7 +260,7 @@
     <header>
       <div>
         <h1>Đánh giá rủi ro tín dụng (Credit Scoring)</h1>
-        <p class="subtitle">Dự đoán xác suất vỡ nợ (PD), giải thích SHAP, đối chứng Benchmark 2026 &amp; lưu lịch sử SQLite</p>
+        <p class="subtitle">Dự đoán xác suất vỡ nợ (PD), giải thích SHAP, đối chứng Baseline – GBDT hiện đại – mô hình đề xuất &amp; lưu lịch sử SQLite</p>
       </div>
       <div id="healthPill" class="status-pill">Đang kiểm tra API...</div>
     </header>
@@ -350,6 +350,7 @@
           <div class="bar-bg"><div id="pdBar" class="bar-fill" style="width: 0%;"></div></div>
           <strong>Yếu tố rủi ro chính (SHAP):</strong>
           <ul id="reasonsList" class="reasons"></ul>
+          <div id="explainNote" class="hint" style="margin-top: 6px;"></div>
         </div>
       </section>
     </div>
@@ -411,7 +412,7 @@
 
     <section class="card">
       <div class="card-header">
-        <h2>So sánh mô hình gần đây (2026) vs Baseline</h2>
+        <h2>So sánh mô hình trên tập Test: Baseline, GBDT hiện đại, Ensemble và mô hình đề xuất</h2>
       </div>
       <div class="table-wrap">
         <table>
@@ -419,8 +420,8 @@
             <tr>
               <th>Mô hình</th>
               <th>Nhóm</th>
-              <th>ROC-AUC</th>
-              <th>PR-AUC</th>
+              <th>ROC-AUC [KTC 95%]</th>
+              <th>PR-AUC [KTC 95%]</th>
               <th>KS</th>
               <th>Recall@20%</th>
               <th>Chi phí (Test)</th>
@@ -432,6 +433,8 @@
           </tbody>
         </table>
       </div>
+      <div id="ablationBox" class="refs"></div>
+      <div id="notesBox" class="refs"></div>
       <div id="refsBox" class="refs"></div>
     </section>
   </div>
@@ -589,13 +592,14 @@
         const data = await res.json();
         body.innerHTML = data.models.map(m => {
           const isBest = m.model === data.best_model;
-          const tagCls = isBest ? "tag best" : (m.category.includes("2026") ? "tag sota" : "tag");
+          const tagCls = isBest ? "tag best" : (m.category === "Baseline" ? "tag" : "tag sota");
+          const ci = (v, c) => c ? `${v.toFixed(4)} <span class="hint">[${c[0].toFixed(3)}–${c[1].toFixed(3)}]</span>` : v.toFixed(4);
           return `
             <tr>
               <td><strong>${m.model}</strong> ${isBest ? '<span class="tag best">Best</span>' : ""}</td>
               <td><span class="${tagCls}">${m.category}</span></td>
-              <td>${m.roc_auc.toFixed(4)}</td>
-              <td><strong>${m.pr_auc.toFixed(4)}</strong></td>
+              <td>${ci(m.roc_auc, m.roc_auc_ci)}</td>
+              <td><strong>${ci(m.pr_auc, m.pr_auc_ci)}</strong></td>
               <td>${m.ks.toFixed(4)}</td>
               <td>${(m.recall_at_20 * 100).toFixed(1)}%</td>
               <td>${m.cost.toLocaleString()}</td>
@@ -604,9 +608,27 @@
           `;
         }).join("");
 
+        const ablationBox = document.getElementById("ablationBox");
+        if (data.ablation && data.ablation.length) {
+          ablationBox.innerHTML = `
+            <strong>Ablation CreditHybridNet (thiết kế được chọn theo PR-AUC trên Validation):</strong>
+            <ul>
+              ${data.ablation.map(a => `<li>${a.variant}: Val PR-AUC = ${a.val_pr_auc.toFixed(4)} | Test ROC-AUC = ${a.roc_auc.toFixed(4)} | Test PR-AUC = ${a.pr_auc.toFixed(4)}${a.selected ? " <strong>(được chọn)</strong>" : ""}</li>`).join("")}
+            </ul>
+          `;
+        }
+
+        const notesBox = document.getElementById("notesBox");
+        if (data.notes && data.notes.length) {
+          notesBox.innerHTML = `
+            <strong>Lưu ý khi đọc kết quả:</strong>
+            <ul>${data.notes.map(n => `<li>${n}</li>`).join("")}</ul>
+          `;
+        }
+
         if (data.references && data.references.length) {
           refsBox.innerHTML = `
-            <strong>Tài liệu tham khảo (2026):</strong>
+            <strong>Tài liệu tham khảo:</strong>
             <ul>
               ${data.references.map(ref => `<li><em>${ref.title}</em> (${ref.venue}) — ${ref.note}</li>`).join("")}
             </ul>
@@ -674,6 +696,7 @@
           li.textContent = r;
           list.appendChild(li);
         }
+        document.getElementById("explainNote").textContent = data.explanationMethod ? `Phương pháp giải thích: ${data.explanationMethod}` : "";
 
         await Promise.all([loadReviews(), loadHistory()]);
       } catch (err) {

@@ -141,7 +141,7 @@ class DomainFeatureTransformer(BaseEstimator, TransformerMixin):
 
 
 class UncertaintyHybridEstimator(BaseEstimator, ClassifierMixin):
-    """Logit-space OOF hybrid combining tuned XGBoost, LightGBM, and CatBoost."""
+    """Logit-space OOF hybrid combining XGBoost, LightGBM, and CatBoost with inter-model disagreement."""
 
     def __init__(self, random_state: int = 42):
         self.random_state = random_state
@@ -187,6 +187,7 @@ class UncertaintyHybridEstimator(BaseEstimator, ClassifierMixin):
                     depth=6,
                     random_seed=rs,
                     verbose=0,
+                    allow_writing_files=False,
                 ),
             ),
         ]

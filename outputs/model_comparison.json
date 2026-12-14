@@ -1,5 +1,7 @@
 {
   "best_model": "Stacking Ensemble (XGB+LGBM+Cat)",
+  "selection_rule": "Mô hình mặc định = PR-AUC cao nhất trên Validation",
+  "n_bootstrap": 500,
   "baselines_cost": {
     "approve_all": 150400,
     "reject_all": 104980
@@ -7,19 +9,24 @@
   "references": [
     {
       "title": "Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison",
-      "venue": "arXiv:2605.18147 (May 2026)",
-      "note": "Đối chứng LightGBM, CatBoost, XGBoost và Tabular Foundation Models cho bài toán PD/LGD."
+      "venue": "arXiv:2605.18147 (05/2026)",
+      "note": "So sánh Tabular Foundation Models (TabPFN, TabICL) với LightGBM, CatBoost, XGBoost và Logistic Regression cho PD/LGD."
     },
     {
       "title": "Advanced User Credit Risk Prediction Model using LightGBM, XGBoost and Tabnet with SMOTEENN",
-      "venue": "arXiv:2408.03497",
-      "note": "Kết hợp LightGBM, XGBoost và kiến trúc lai cho dữ liệu mất cân bằng tín dụng."
+      "venue": "arXiv:2408.03497 (08/2024)",
+      "note": "Kết hợp LightGBM, XGBoost và TabNet với SMOTEENN cho dữ liệu tín dụng mất cân bằng."
+    },
+    {
+      "title": "Give Me Some Credit",
+      "venue": "Kaggle Competition (2011)",
+      "note": "Bộ dữ liệu 150.000 hồ sơ dùng trong project."
     }
   ],
   "models": [
     {
-      "model": "CatBoost (2026 Benchmark)",
-      "category": "2026 SOTA",
+      "model": "CatBoost",
+      "category": "GBDT hiện đại",
       "val_pr_auc": 0.3995,
       "roc_auc": 0.8663,
       "pr_auc": 0.4027,
@@ -28,13 +35,22 @@
       "recall_at_threshold": 0.8271,
       "precision_at_threshold": 0.1865,
       "cost": 53140,
-      "train_sec": 15.0,
+      "review_rate": 0.1887,
+      "train_sec": 13.3,
       "t_approve": 0.0448,
-      "t_reject": 0.1344
+      "t_reject": 0.1344,
+      "roc_auc_ci": [
+        0.8567,
+        0.8767
+      ],
+      "pr_auc_ci": [
+        0.3754,
+        0.4287
+      ]
     },
     {
       "model": "Stacking Ensemble (XGB+LGBM+Cat)",
-      "category": "2026 Hybrid",
+      "category": "Ensemble",
       "val_pr_auc": 0.4002,
       "roc_auc": 0.8664,
       "pr_auc": 0.402,
@@ -43,13 +59,23 @@
       "recall_at_threshold": 0.8517,
       "precision_at_threshold": 0.1725,
       "cost": 53025,
-      "train_sec": 46.5,
+      "review_rate": 0.2136,
+      "train_sec": 55.4,
       "t_approve": 0.0473,
-      "t_reject": 0.1419
+      "t_reject": 0.1419,
+      "roc_auc_ci": [
+        0.8568,
+        0.8768
+      ],
+      "pr_auc_ci": [
+        0.3748,
+        0.4302
+      ]
     },
     {
-      "model": "CreditHybridNet (Custom Proposed)",
-      "category": "Custom 2026+",
+      "model": "CreditHybridNet (Đề xuất)",
+      "category": "Đề xuất",
+      "variant": "Hybrid + 3 đặc trưng tài chính (đầy đủ)",
       "val_pr_auc": 0.3999,
       "roc_auc": 0.8661,
       "pr_auc": 0.4019,
@@ -58,13 +84,22 @@
       "recall_at_threshold": 0.8191,
       "precision_at_threshold": 0.1912,
       "cost": 53255,
-      "train_sec": 81.5,
+      "review_rate": 0.1634,
+      "train_sec": 101.5,
       "t_approve": 0.0448,
-      "t_reject": 0.1344
+      "t_reject": 0.1344,
+      "roc_auc_ci": [
+        0.8567,
+        0.8765
+      ],
+      "pr_auc_ci": [
+        0.3755,
+        0.4296
+      ]
     },
     {
-      "model": "LightGBM (2026 Benchmark)",
-      "category": "2026 SOTA",
+      "model": "LightGBM",
+      "category": "GBDT hiện đại",
       "val_pr_auc": 0.3992,
       "roc_auc": 0.865,
       "pr_auc": 0.4007,
@@ -73,13 +108,22 @@
       "recall_at_threshold": 0.8398,
       "precision_at_threshold": 0.1834,
       "cost": 52215,
-      "train_sec": 3.8,
+      "review_rate": 0.1737,
+      "train_sec": 4.9,
       "t_approve": 0.0398,
-      "t_reject": 0.1195
+      "t_reject": 0.1195,
+      "roc_auc_ci": [
+        0.8555,
+        0.8752
+      ],
+      "pr_auc_ci": [
+        0.3745,
+        0.429
+      ]
     },
     {
       "model": "XGBoost (Tuned)",
-      "category": "GBDT",
+      "category": "GBDT hiện đại",
       "val_pr_auc": 0.3972,
       "roc_auc": 0.8657,
       "pr_auc": 0.3989,
@@ -88,12 +132,21 @@
       "recall_at_threshold": 0.8331,
       "precision_at_threshold": 0.1833,
       "cost": 53015,
-      "train_sec": 7.6,
+      "review_rate": 0.1827,
+      "train_sec": 8.9,
       "t_approve": 0.0473,
-      "t_reject": 0.1419
+      "t_reject": 0.1419,
+      "roc_auc_ci": [
+        0.856,
+        0.876
+      ],
+      "pr_auc_ci": [
+        0.3715,
+        0.4274
+      ]
     },
     {
-      "model": "Random Forest (Baseline)",
+      "model": "Random Forest",
       "category": "Baseline",
       "val_pr_auc": 0.3913,
       "roc_auc": 0.8592,
@@ -103,12 +156,21 @@
       "recall_at_threshold": 0.8172,
       "precision_at_threshold": 0.1835,
       "cost": 54835,
-      "train_sec": 9.6,
+      "review_rate": 0.1856,
+      "train_sec": 10.8,
       "t_approve": 0.0473,
-      "t_reject": 0.1419
+      "t_reject": 0.1419,
+      "roc_auc_ci": [
+        0.8494,
+        0.87
+      ],
+      "pr_auc_ci": [
+        0.3622,
+        0.4162
+      ]
     },
     {
-      "model": "Logistic Regression (Baseline)",
+      "model": "Logistic Regression",
       "category": "Baseline",
       "val_pr_auc": 0.3728,
       "roc_auc": 0.8493,
@@ -118,12 +180,21 @@
       "recall_at_threshold": 0.8451,
       "precision_at_threshold": 0.1545,
       "cost": 58065,
-      "train_sec": 0.3,
+      "review_rate": 0.1409,
+      "train_sec": 0.5,
       "t_approve": 0.0299,
-      "t_reject": 0.0896
+      "t_reject": 0.0896,
+      "roc_auc_ci": [
+        0.8389,
+        0.86
+      ],
+      "pr_auc_ci": [
+        0.3544,
+        0.4052
+      ]
     },
     {
-      "model": "Decision Tree (Baseline)",
+      "model": "Decision Tree",
       "category": "Baseline",
       "val_pr_auc": 0.3652,
       "roc_auc": 0.852,
@@ -133,9 +204,148 @@
       "recall_at_threshold": 0.8238,
       "precision_at_threshold": 0.1751,
       "cost": 55690,
-      "train_sec": 0.4,
+      "review_rate": 0.1967,
+      "train_sec": 0.7,
       "t_approve": 0.0448,
-      "t_reject": 0.1344
+      "t_reject": 0.1344,
+      "roc_auc_ci": [
+        0.8416,
+        0.8636
+      ],
+      "pr_auc_ci": [
+        0.3401,
+        0.3936
+      ]
     }
+  ],
+  "ablation": [
+    {
+      "variant": "Hybrid + 3 đặc trưng tài chính (đầy đủ)",
+      "selected": true,
+      "val_pr_auc": 0.3999,
+      "roc_auc": 0.8661,
+      "pr_auc": 0.4019
+    },
+    {
+      "variant": "Hybrid không có 3 đặc trưng tài chính",
+      "selected": false,
+      "val_pr_auc": 0.3992,
+      "roc_auc": 0.8662,
+      "pr_auc": 0.4024
+    },
+    {
+      "variant": "XGBoost (không có đặc trưng mới)",
+      "selected": false,
+      "val_pr_auc": 0.3972,
+      "roc_auc": 0.8657,
+      "pr_auc": 0.3989
+    },
+    {
+      "variant": "XGBoost + 3 đặc trưng tài chính",
+      "selected": false,
+      "val_pr_auc": 0.4002,
+      "roc_auc": 0.8658,
+      "pr_auc": 0.3992
+    }
+  ],
+  "pairwise_vs_proposed": [
+    {
+      "vs_model": "Logistic Regression",
+      "delta_roc_auc_ci": [
+        0.0127,
+        0.0209
+      ],
+      "delta_pr_auc_ci": [
+        0.0114,
+        0.0337
+      ],
+      "significant_roc": true,
+      "significant_pr": true
+    },
+    {
+      "vs_model": "Decision Tree",
+      "delta_roc_auc_ci": [
+        0.0101,
+        0.0179
+      ],
+      "delta_pr_auc_ci": [
+        0.0255,
+        0.046
+      ],
+      "significant_roc": true,
+      "significant_pr": true
+    },
+    {
+      "vs_model": "Random Forest",
+      "delta_roc_auc_ci": [
+        0.0046,
+        0.0094
+      ],
+      "delta_pr_auc_ci": [
+        0.0055,
+        0.0196
+      ],
+      "significant_roc": true,
+      "significant_pr": true
+    },
+    {
+      "vs_model": "XGBoost (Tuned)",
+      "delta_roc_auc_ci": [
+        -0.0005,
+        0.0014
+      ],
+      "delta_pr_auc_ci": [
+        -0.0008,
+        0.0069
+      ],
+      "significant_roc": false,
+      "significant_pr": false
+    },
+    {
+      "vs_model": "LightGBM",
+      "delta_roc_auc_ci": [
+        -0.0001,
+        0.0022
+      ],
+      "delta_pr_auc_ci": [
+        -0.0027,
+        0.0049
+      ],
+      "significant_roc": false,
+      "significant_pr": false
+    },
+    {
+      "vs_model": "CatBoost",
+      "delta_roc_auc_ci": [
+        -0.0013,
+        0.0009
+      ],
+      "delta_pr_auc_ci": [
+        -0.005,
+        0.0037
+      ],
+      "significant_roc": false,
+      "significant_pr": false
+    },
+    {
+      "vs_model": "Stacking Ensemble (XGB+LGBM+Cat)",
+      "delta_roc_auc_ci": [
+        -0.001,
+        0.0005
+      ],
+      "delta_pr_auc_ci": [
+        -0.0032,
+        0.003
+      ],
+      "significant_roc": false,
+      "significant_pr": false
+    }
+  ],
+  "notes": [
+    "Khoảng tin cậy 95% tính bằng bootstrap 500 lần trên tập Test (22.500 hồ sơ). So với nhóm GBDT hiện đại/Ensemble, chênh lệch PR-AUC của CreditHybridNet (Đề xuất) không có ý nghĩa thống kê với bất kỳ mô hình nào.",
+    "Chi phí tính theo giả định COST_FN = 100, COST_FP = 5 và coi toàn bộ hồ sơ REVIEW là bị từ chối; chưa tính chi phí thẩm định thủ công.",
+    "LightGBM, CatBoost (2017) là các GBDT hiện đại được dùng làm benchmark trong nghiên cứu năm 2026, không phải mô hình mới của năm 2026. Project chưa triển khai Tabular Foundation Models (TabPFN, TabICL).",
+    "Giải thích SHAP cho Stacking Ensemble và CreditHybridNet là xấp xỉ qua thành phần XGBoost bên trong.",
+    "Thiết kế CreditHybridNet được chọn theo PR-AUC trên Validation (biến thể được chọn: Hybrid + 3 đặc trưng tài chính (đầy đủ)). Kết quả chỉ từ 1 lần chia dữ liệu và 1 seed."
   ]
 }
