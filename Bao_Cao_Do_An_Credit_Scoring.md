@@ -42,13 +42,13 @@ Chia **70% Train** (`104.999` dòng) / **15% Validation** (`22.500` dòng) / **1
 - **Điền khuyết bằng trung vị mẫu** (học duy nhất trên tập Train, hoặc trong từng fold huấn luyện của OOF):
 
 $$
-m_j = \text{Median}\big(\{x_{ij} : i \in \mathcal{D}_{\text{train}},\, x_{ij} \neq \text{NaN}\}\big), \qquad \tilde{x}_{ij} = \begin{cases} m_j & \text{nếu } x_{ij} = \text{NaN}, \\ x_{ij} & \text{ngược lại.} \end{cases}
+m_j = \text{Median}\big(\lbrace x_{ij} : i \in \mathcal{D}_{\text{train}},\, x_{ij} \neq \text{NaN}\rbrace\big), \qquad \tilde{x}_{ij} = \begin{cases} m_j & \text{nếu } x_{ij} = \text{NaN}, \cr x_{ij} & \text{ngược lại.} \end{cases}
 $$
 
 - **Cắt trần ngoại lai theo phân vị thực nghiệm `q = 0.99`** (*Winsorization* trên các cột `CAP_COLS`):
 
 $$
-u_j = Q_{0.99}(X_{\text{train}, j}) = \inf\big\{v \in \mathbb{R} : \hat{F}_{\text{train}, j}(v) \ge 0.99\big\}, \qquad x'_{ij} = \min(\tilde{x}_{ij},\, u_j)
+u_j = Q_{0.99}(X_{\text{train}, j}) = \inf\lbrace v \in \mathbb{R} : \hat{F}_{\text{train}, j}(v) \ge 0.99\rbrace, \qquad x'_{ij} = \min(\tilde{x}_{ij},\, u_j)
 $$
 
 - **Tổng số lần trễ hạn** (với `L_30`, `L_60`, `L_90` là số lần trễ hạn 30–59, 60–89 và ≥ 90 ngày sau làm sạch; sau bước này tập dữ liệu có **13 đặc trưng**):
@@ -100,7 +100,7 @@ $$
 Trong `train.py`, `LogisticRegression(max_iter=1000)` sử dụng **Binary Cross-Entropy không trọng số** kèm điều chuẩn L2 (`C = 1.0`):
 
 $$
-\mathcal{L}(w, b) = -\sum_{i=1}^{N} \big[y_i \ln \hat{p}_i + (1 - y_i)\ln(1 - \hat{p}_i)\big] + \frac{1}{2C}\|w\|_2^2
+\mathcal{L}(w, b) = -\sum_{i=1}^{N} \big[y_i \ln \hat{p}_i + (1 - y_i)\ln(1 - \hat{p}_i)\big] + \frac{1}{2C}\lVert w\rVert_2^2
 $$
 
 *(Lưu ý: Biến thể có trọng số lớp cân bằng `class_weight="balanced"` cũng được đối chứng riêng trong notebook `credit_scoring_prjAI.ipynb`.)*
@@ -110,14 +110,14 @@ $$
 - **Tạp chất Gini** tại nút $m$ (với tỷ lệ lớp dương $p_{m1}$) và độ giảm tạp chất khi tách thành $m_L, m_R$:
 
 $$
-G(m) = 1 - \sum_{k \in \{0,1\}} p_{mk}^2 = 2\,p_{m1}(1 - p_{m1}), \qquad \Delta G = G(m) - \frac{N_L}{N_m}G(m_L) - \frac{N_R}{N_m}G(m_R)
+G(m) = 1 - \sum_{k \in \lbrace 0,1\rbrace} p_{mk}^2 = 2\,p_{m1}(1 - p_{m1}), \qquad \Delta G = G(m) - \frac{N_L}{N_m}G(m_L) - \frac{N_R}{N_m}G(m_R)
 $$
 
 - **Mệnh đề 3.1 (Giảm phương sai của Random Forest — Breiman, 2001)**:
   Giả sử tập hợp gồm $B$ cây quyết định có phân phối đồng nhất, cùng phương sai $\sigma^2$ và hệ số tương quan đôi một $\rho \ge 0$. Khi đó phương sai của dự đoán trung bình thỏa mãn:
 
 $$
-\text{Var}\!\left(\frac{1}{B}\sum_{b=1}^{B} T_b(x)\right) = \rho\,\sigma^2 + \frac{1 - \rho}{B}\,\sigma^2
+\text{Var}\left(\frac{1}{B}\sum_{b=1}^{B} T_b(x)\right) = \rho\,\sigma^2 + \frac{1 - \rho}{B}\,\sigma^2
 $$
 
 *Ý nghĩa*: Khi tăng số lượng cây $B$, số hạng thứ hai tiến về $0$, trong khi chọn ngẫu nhiên tập con đặc trưng tại mỗi nút giúp giảm tương quan $\rho$, từ đó giảm phương sai tổng thể mà không làm tăng mạnh độ chệch (*bias*).
@@ -170,7 +170,7 @@ $$
 Xác suất tổng hợp cuối cùng của `CreditHybridNet` được học phân biệt bởi *Logistic Regression* (`C = 1.0`) từ nhãn OOF:
 
 $$
-\hat{p}_i^{\text{hybrid}} = \sigma\!\left(\beta_0 + \sum_{m=1}^{3} \beta_m \ell_{i,m} + \beta_4 s_i\right)
+\hat{p}_i^{\text{hybrid}} = \sigma\left(\beta_0 + \sum_{m=1}^{3} \beta_m \ell_{i,m} + \beta_4 s_i\right)
 $$
 
 - **Mệnh đề 3.3 (Động cơ toán học của Logistic Stacking trong không gian Log-Odds)**:
@@ -240,10 +240,10 @@ $$
 
 ### 4.3. Lý thuyết Trò chơi Hợp tác: Giá trị Shapley & SHAP (Lundberg & Lee, 2017)
 
-Để phân bổ đóng góp của từng đặc trưng $j \in F = \{1, \dots, d\}$ vào dự đoán của mô hình $f(x)$, **SHAP** áp dụng **Giá trị Shapley** (Shapley, 1953) với hàm giá trị $v_x(S)$:
+Để phân bổ đóng góp của từng đặc trưng $j \in F = \lbrace 1, \dots, d\rbrace$ vào dự đoán của mô hình $f(x)$, **SHAP** áp dụng **Giá trị Shapley** (Shapley, 1953) với hàm giá trị $v_x(S)$:
 
 $$
-\phi_j(f, x) = \sum_{S \subseteq F \setminus \{j\}} \frac{|S|!\,(|F| - |S| - 1)!}{|F|!} \big[v_x(S \cup \{j\}) - v_x(S)\big]
+\phi_j(f, x) = \sum_{S \subseteq F \setminus \lbrace j\rbrace} \frac{|S|!\,(|F| - |S| - 1)!}{|F|!} \big[v_x(S \cup \lbrace j\rbrace) - v_x(S)\big]
 $$
 
 - **Định lý 4.3 (Tính duy nhất của SHAP — Lundberg & Lee, 2017)**:
