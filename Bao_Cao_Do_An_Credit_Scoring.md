@@ -149,7 +149,7 @@ $$
 w_j^{\ast} = -\frac{G_j}{H_j + \lambda}, \qquad \mathcal{L}_{\text{split}} = \frac{1}{2}\left[\frac{G_L^2}{H_L + \lambda} + \frac{G_R^2}{H_R + \lambda} - \frac{(G_L + G_R)^2}{H_L + H_R + \lambda}\right] - \gamma
 $$
 
-- **Khác biệt kiến trúc giữa 3 mô hình GBDT hiện đại** (dùng cấu hình tham số cố định cho `XGBoost` trong `train.py` theo bộ tham số đã chọn qua CV trong notebook):
+- **Khác biệt kiến trúc giữa 3 mô hình GBDT hiện đại** (`XGBoost` trong `train.py` và notebook hiện dùng bộ siêu tham số đặt cố định `n_estimators=600, learning_rate=0.02, max_depth=5, min_child_weight=5, subsample=0.8, colsample_bytree=0.6`, chưa chạy dò tham số tự động ở lượt chạy hiện tại với `TUNE_XGB = False`):
   - **XGBoost**: tăng trưởng cây theo chiều sâu (*depth-wise*) trên histogram xấp xỉ (`tree_method="hist"`).
   - **LightGBM**: tăng trưởng theo lá có độ lợi lớn nhất (*leaf-wise*, giới hạn `num_leaves=31`), tốc độ huấn luyện nhanh nhất.
   - **CatBoost**: xây cây đối xứng (*Oblivious / Symmetric Trees*), toàn bộ nút cùng tầng dùng chung một điều kiện chia, tạo đúng $2^D$ lá (`D = 6`), giúp hạn chế quá khớp (*overfitting*).
@@ -199,7 +199,7 @@ $$
 \min_{\hat{p}_{(1)}, \dots, \hat{p}_{(N_{\text{val}})}} \sum_{i=1}^{N_{\text{val}}} \big(y_{(i)} - \hat{p}_{(i)}\big)^2 \qquad \text{sao cho} \quad 0 \le \hat{p}_{(1)} \le \hat{p}_{(2)} \le \dots \le \hat{p}_{(N_{\text{val}})} \le 1
 $$
 
-- **Mệnh đề 4.1 (Bảo toàn thứ tự xếp hạng)**: Vì hàm $g(\cdot)$ đơn điệu không giảm, Isotonic Regression bảo toàn thứ tự xếp hạng rủi ro (chỉ gộp các điểm sát nhau thành bậc thang), nên `ROC-AUC`, `PR-AUC`, `KS` trước và sau hiệu chỉnh gần như giữ nguyên.
+- **Mệnh đề 4.1 (Tính đơn điệu của Isotonic Regression & ảnh hưởng lên thước đo xếp hạng)**: Vì hàm $g(\cdot)$ đơn điệu không giảm nhưng có dạng bậc thang nên tạo ra nhiều giá trị xác suất trùng nhau (*ties*). Do đó, khi đánh giá trực tiếp trên xác suất sau hiệu chỉnh, `ROC-AUC` và `KS` chỉ giảm rất nhẹ (khoảng `0,001–0,002`), nhưng `PR-AUC` giảm rõ hơn do các đoạn bậc thang làm mất độ phân giải xếp hạng cục bộ. Vì vậy, **toàn bộ thước đo xếp hạng (`ROC-AUC`, `PR-AUC`, `KS`, `Recall@20%`) trong Bảng 5.3 được tính trên điểm thô trước hiệu chỉnh (`p_test_raw`), còn `Brier Score`, `Log-Loss` và `Chi phí` được đánh giá trên xác suất sau hiệu chỉnh (`p_test`)**.
 - **Kiểm chứng Calibration độc lập trên tập Test (Brier Score & Log-Loss)**:
   Để đánh giá chất lượng hiệu chỉnh, không dựa vào sự gần nhau của ngưỡng tối ưu mà đo trực tiếp **Brier Score** và **Log-Loss** trên tập Test (xem Bảng 5.3). Hiệu chỉnh bằng `IsotonicRegression` cải thiện mạnh các mô hình bị lệch xác suất thô như `Decision Tree` (`Brier: 0,14665 → 0,05005`, `LogLoss: 0,45731 → 0,18259`), `Random Forest` (`Brier: 0,10328 → 0,04955`, `LogLoss: 0,33847 → 0,18090`), và `Stacking Ensemble` (`Brier: 0,05067 → 0,04903`, `LogLoss: 0,18834 → 0,17727`), trong khi các GBDT đơn lẻ và `CreditHybridNet` vốn đã khá chuẩn xác ngay từ đầu (`Brier ≈ 0,0490`).
 
@@ -311,6 +311,8 @@ Khi `0 ∉ CI_95%(Δ)`, ta đủ bằng chứng bác bỏ giả thuyết không 
 
 ### 5.3. Bảng đối chứng trên tập Test (22.500 hồ sơ, Bootstrap 2.000 lần cho KTC 95%)
 
+*(Các chỉ số xếp hạng `ROC-AUC`, `PR-AUC`, `KS`, `Recall@20%` tính trên xác suất thô trước hiệu chỉnh; `Chi phí` tính trên xác suất sau `IsotonicRegression`.)*
+
 | Mô hình | Nhóm | Val PR-AUC | Test ROC-AUC [KTC 95%] | Test PR-AUC [KTC 95%] | KS | Recall@20% | Brier (Raw → Cal) | LogLoss (Raw → Cal) | Chi phí |
 |---|---|---:|---|---|---:|---:|---|---|---:|
 | **CatBoost** | GBDT hiện đại | 0.3995 | 0.8663 [0.8565–0.8759] | **0.4027** [0.3763–0.4295] | 0.5756 | 73.1% | 0.04896 → 0.04899 | 0.17720 → 0.17772 | 53,140 |
@@ -366,7 +368,8 @@ flowchart LR
 ## 7. Hạn chế và Hướng phát triển
 
 1. **Hạn chế hiện tại**:
-   - Thử nghiệm mới thực hiện trên **1 lần chia dữ liệu cố định (`SEED = 42`)** của bộ dữ liệu Mỹ năm 2011; cần kiểm chứng thêm bằng Repeated Stratified K-Fold.
+   - **Xử lý mã `96/98` trong tiền xử lý**: Trong tập gốc có `269` hồ sơ mang mã `96/98` ở các cột trễ hạn với tỷ lệ vỡ nợ thực tế rất cao (`~54,6%`, so với `~6,6%` ở phần còn lại). Việc che các mã này thành `NaN` rồi điền trung vị (`0`) trong `prepare()` làm mất tín hiệu rủi ro mạnh này (giữ nguyên mã hoặc tách thành biến cờ `HasCode96_98` có thể cải thiện `PR-AUC`).
+   - Thử nghiệm mới thực hiện trên **1 lần chia dữ liệu cố định (`SEED = 42`)** của bộ dữ liệu Mỹ năm 2011; các siêu tham số mô hình đặt cố định (`TUNE_XGB = False`), chưa thực hiện tuning hệ thống bằng Nested CV hay Repeated Stratified K-Fold.
    - Giải thích SHAP cho mô hình Ensemble hiện là xấp xỉ qua thành phần `XGBoost`; còn `Logistic Regression` dùng đóng góp tuyến tính interventional theo mốc `z = 0`.
    - Ngưỡng `t_reject` hiện mang tính heuristic, chưa tối ưu Bayes bằng hàm chi phí đầy đủ cho 3 hành động (tính thêm chi phí nhân sự và sai số thẩm định thủ công).
 2. **Hướng phát triển**:

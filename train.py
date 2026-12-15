@@ -79,7 +79,7 @@ def total_cost(y_true, p, t):
 
 
 def make_xgb():
-    # Cấu hình cố định đã chọn từ quá trình CV trong notebook
+    # Cấu hình siêu tham số đặt cố định (không chạy tuning trong train.py)
     return XGBClassifier(
         n_estimators=600,
         learning_rate=0.02,
