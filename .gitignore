@@ -1,13 +1,19 @@
+# Byte-compiled / cache
 __pycache__/
 *.py[cod]
+.pytest_cache/
+
+# Environments
 .venv/
 venv/
 .env
 .DS_Store
 
-# Đã có cs-training.csv.zip, train.py sẽ tự giải nén khi cần
+# Dataset CSV đã giải nén (giữ lại file nén data/cs-training.csv.zip)
 cs-training.csv
+data/cs-training.csv
+notebooks/cs-training.csv
 
-# Lịch sử chấm điểm cục bộ (SQLite) & log CatBoost
+# Local SQLite database & CatBoost temp logs
 outputs/history.db
 catboost_info/

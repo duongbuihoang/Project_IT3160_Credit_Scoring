@@ -1,6 +1,17 @@
 # BÁO CÁO ĐỒ ÁN MÔN HỌC (IT3160)
 ## ĐỀ TÀI: XÂY DỰNG HỆ THỐNG CHẤM ĐIỂM TÍN DỤNG (CREDIT SCORING) DỰ ĐOÁN RỦI RO TÍN DỤNG BẰNG MACHINE LEARNING VÀ TRIỂN KHAI WEB/API
 
+> **Giảng viên hướng dẫn**: Phạm Văn Hải  
+> **Nhóm thực hiện**: Nhóm 15
+
+| STT | Họ và tên | Mã số sinh viên |
+|:---:|---|:---:|
+| 1 | Lỗ Gia Quyết | 202416330 |
+| 2 | Vũ Đức Hiếu | 202416489 |
+| 3 | Hoàng Hải Việt | 202416646 |
+| 4 | Bùi Hoàng Dương | 202416464 |
+| 5 | Trần Tuấn Anh | 202416114 |
+
 ---
 
 ## 1. Giới thiệu bài toán và mục tiêu
@@ -180,7 +191,7 @@ $$
 \hat{p}(x) = \frac{\prod_{m=1}^{M} \tilde{p}_m(x)^{\beta_m}}{\prod_{m=1}^{M} \tilde{p}_m(x)^{\beta_m} + \prod_{m=1}^{M} \big(1 - \tilde{p}_m(x)\big)^{\beta_m}} \quad \Longleftrightarrow \quad \text{logit}\big(\hat{p}(x)\big) = \sum_{m=1}^{M} \beta_m\,\text{logit}\big(\tilde{p}_m(x)\big)
 $$
 
-  Trong `CreditHybridNet`, ta lấy biểu diễn log-odds làm động cơ thiết kế đặc trưng tầng 2, sau đó bổ sung hệ số chặn $\beta_0$, chỉ báo bất đồng mô hình $s_i$ và ước lượng toàn bộ $\beta$ một cách phân biệt (*discriminative*) bằng Logistic Regression trên dữ liệu OOF (vì vậy đây là một mô hình **Logistic Stacking có biến bất đồng**, không phải hệ quả suy diễn trực tiếp từ Định lý Bayes). Biểu diễn `logit` giúp tránh nén phi tuyến hai lần ở vùng đuôi xác suất nhỏ (`1%–15%`) so với stacking trực tiếp trên xác suất thô `[0, 1]`.
+  Trong `CreditHybridNet`, ta lấy biểu diễn log-odds làm động cơ thiết kế đặc trưng tầng 2, sau đó bổ sung hệ số chặn $\beta_0$, chỉ báo bất đồng mô hình $s_i$ và ước lượng toàn bộ $\beta$ một cách phân biệt (*discriminative*) bằng Logistic Regression trên dữ liệu OOF (vì vậy đây là một mô hình **Logistic Stacking có biến bất đồng**, không phải hệ quả suy diễn trực tiếp từ Định lý Bayes). Biểu diễn `logit` là lựa chọn thiết kế nhằm tránh nén phi tuyến ở vùng đuôi xác suất nhỏ. Kiểm tra đối chứng trực tiếp trên cùng dự đoán OOF của tập dữ liệu này cho thấy 3 cách gộp — trên xác suất `[0, 1]`, chỉ trên `log-odds`, và trên `log-odds` kèm `s_i` — cho kết quả xếp hạng trên tập Test gần như trùng nhau (`ROC-AUC` lần lượt `0,8660 / 0,8662 / 0,8661`; `PR-AUC` lần lượt `0,4014 / 0,4019 / 0,4019`). Khác biệt quan sát được chỉ là xác suất thô trước hiệu chỉnh chuẩn hơn (`Brier thô` giảm từ `0,05070` xuống `0,04898`), phần mà bước `IsotonicRegression` sau đó vốn cũng hiệu chỉnh. Vì vậy, chưa có bằng chứng thực nghiệm cho thấy `log-odds` hay chỉ báo bất đồng $s_i$ cải thiện khả năng xếp hạng.
 
 ---
 
@@ -230,7 +241,7 @@ $$
 \text{TotalCost}(t) = C_{\text{FN}} \sum_{i \in \mathcal{D}_{\text{val}}} \mathbb{I}(\hat{p}_i < t \land y_i = 1) + C_{\text{FP}} \sum_{i \in \mathcal{D}_{\text{val}}} \mathbb{I}(\hat{p}_i \ge t \land y_i = 0)
 $$
 
-  Nghiệm thực nghiệm thu được cho mô hình mặc định (`Stacking Ensemble`) là **`t_approve = 0,0473` (4,73%)**. Trong khi đó, ngưỡng trên của vùng thẩm định thủ công:
+  Nghiệm thực nghiệm thu được cho mô hình mặc định (`Stacking Ensemble`) là **`t_approve = 0,0473` (4,73%)** *(trên toàn bộ 8 mô hình, `t_approve` thực nghiệm dao động trong khoảng `0,0299–0,0473`, tức quanh `0,03–0,05`, gần giá trị lý thuyết `1/21 ≈ 0,0476`)*. Trong khi đó, ngưỡng trên của vùng thẩm định thủ công:
 
 $$
 t_{\text{reject}} = \min(3\,t_{\text{approve}},\, 0.99) = 0.1419
@@ -298,16 +309,16 @@ Khi `0 ∉ CI_95%(Δ)`, ta đủ bằng chứng bác bỏ giả thuyết không 
 | Biến thể Ablation | Val PR-AUC | Test ROC-AUC | Test PR-AUC | Ghi chú |
 |---|---:|---:|---:|---|
 | **`Hybrid + 3 đặc trưng tài chính (đầy đủ)`** | **0.3999** | 0.8661 | 0.4019 | **Được chọn theo quy tắc so với bản không có 3 đặc trưng trên Validation** |
-| `Hybrid bỏ WeightedPastDue` | 0.3995 | 0.8661 | 0.4010 | Bỏ `WeightedPastDue` làm giảm cả Val & Test PR-AUC |
-| `Hybrid bỏ DisposableIncomePerPerson` | **0.4015** | 0.8661 | **0.4025** | Bỏ biến này đạt Val PR-AUC cao nhất trong nhóm Ablation |
-| `Hybrid bỏ UtilizationPerLine` | 0.4006 | **0.8663** | 0.4012 | Giảm nhẹ Test PR-AUC |
-| `Hybrid không có 3 đặc trưng tài chính` | 0.3992 | 0.8662 | **0.4025** | Bản 13 đặc trưng từ `CleanTransformer` |
+| `Hybrid bỏ WeightedPastDue` | 0.3995 | 0.8661 | 0.4010 | Chênh lệch nằm trong nhiễu (`ΔPR-AUC` 95% CI: `[-0.0034, +0.0017]`) |
+| `Hybrid bỏ DisposableIncomePerPerson` | **0.4015** | 0.8661 | **0.4025** | Chênh lệch nằm trong nhiễu (`ΔPR-AUC` 95% CI: `[-0.0020, +0.0031]`) |
+| `Hybrid bỏ UtilizationPerLine` | 0.4006 | **0.8663** | 0.4012 | Chênh lệch nằm trong nhiễu (`ΔPR-AUC` 95% CI: `[-0.0030, +0.0017]`) |
+| `Hybrid không có 3 đặc trưng tài chính` | 0.3992 | 0.8662 | **0.4025** | Bản 13 đặc trưng; chênh lệch trong nhiễu (`ΔPR-AUC`: `[-0.0026, +0.0039]`) |
 | `XGBoost (không có đặc trưng mới)` | 0.3972 | 0.8657 | 0.3989 | Mô hình đơn lẻ 13 đặc trưng |
-| `XGBoost + 3 đặc trưng tài chính` | 0.4002 | 0.8658 | 0.3992 | Cải thiện Val PR-AUC (+0.0030) nhưng Test gần như giữ nguyên |
+| `XGBoost + 3 đặc trưng tài chính` | 0.4002 | 0.8658 | 0.3992 | Chênh lệch Test PR-AUC rất nhỏ (`+0.0003`), nằm trong nhiễu |
 
 **Nhận xét Ablation**:
 - Trên tập Validation, biến thể đầy đủ (`0.3999`) cao hơn bản bỏ cả 3 đặc trưng (`0.3992`), nên được chọn theo đúng quy trình không nhìn trộm Test.
-- Tuy nhiên, kết quả bỏ riêng từng đặc trưng trên tập Test cho thấy **lợi ích tổng quát hóa của cả 3 đặc trưng chưa được chứng minh rõ ràng trên Test**: bản bỏ cả 3 đặc trưng và bản bỏ `DisposableIncomePerPerson` đều đạt `Test PR-AUC = 0,4025` (nhỉnh hơn `0,4019` của bản đầy đủ). Riêng `WeightedPastDue` là biến duy nhất khi bỏ đi khiến cả `Val PR-AUC` (`0,3999 → 0,3995`) lẫn `Test PR-AUC` (`0,4019 → 0,4010`) đều giảm.
+- Trên tập Test, mọi chênh lệch giữa 5 biến thể `Hybrid` chỉ cỡ `0,0005–0,0015` `PR-AUC`, trong khi khoảng tin cậy 95% của một mô hình rộng khoảng `±0,027`. Kiểm định *paired bootstrap* (`2.000` lần) giữa từng biến thể và bản đầy đủ cho khoảng tin cậy 95% của `ΔPR-AUC` đều chứa `0` (ví dụ bỏ `WeightedPastDue`: `[-0,0034; +0,0017]`; bỏ cả 3 đặc trưng: `[-0,0026; +0,0039]`). Do đó **chưa có bằng chứng thống kê cho thấy 3 đặc trưng tài chính cải thiện hay làm giảm hiệu năng mô hình**, và không nên diễn giải quá mức đóng góp riêng lẻ của từng biến.
 
 ### 5.3. Bảng đối chứng trên tập Test (22.500 hồ sơ, Bootstrap 2.000 lần cho KTC 95%)
 
@@ -335,14 +346,14 @@ Khi `0 ∉ CI_95%(Δ)`, ta đủ bằng chứng bác bỏ giả thuyết không 
   - So với `CatBoost`: `ΔPR-AUC ∈ [-0.0051, +0.0034]`, `ΔROC-AUC ∈ [-0.0012, +0.0009]`.
   - So với `Stacking Ensemble`: `ΔPR-AUC ∈ [-0.0032, +0.0030]`, `ΔROC-AUC ∈ [-0.0010, +0.0005]`.
 
-  *Kết luận chuẩn mực*: Kết quả *paired bootstrap* **chưa cung cấp đủ bằng chứng** để khẳng định `CreditHybridNet` vượt trội hơn hoặc kém hơn các mô hình GBDT hiện đại và `Stacking Ensemble` ở mức ý nghĩa 5%. Các kết quả cho thấy hiệu năng của 5 mô hình này khá gần nhau trên tập Test (`ROC-AUC` quanh `0,8650–0,8664`), trong đó `CreditHybridNet` có tỷ lệ hồ sơ rơi vào vùng `REVIEW` gọn hơn (`16,34%` so với `21,36%` của `Stacking Ensemble`).
+  *Kết luận chuẩn mực*: Kết quả *paired bootstrap* **chưa cung cấp đủ bằng chứng** để khẳng định `CreditHybridNet` vượt trội hơn hoặc kém hơn các mô hình GBDT hiện đại và `Stacking Ensemble` ở mức ý nghĩa 5%. Các kết quả cho thấy hiệu năng của 5 mô hình này khá gần nhau trên tập Test (`ROC-AUC` quanh `0,8650–0,8664`). Lưu ý thêm rằng tỷ lệ hồ sơ rơi vào vùng `REVIEW` của từng mô hình (trường `review_rate` trong `model_comparison.json`) phụ thuộc trực tiếp vào `t_approve` chọn trên lưới 200 điểm — nơi đường chi phí thực nghiệm gần như phẳng quanh ngưỡng tối ưu và hàm `IsotonicRegression` có dạng bậc thang — nên sự khác biệt giữa các mô hình ở chỉ số này không phản ánh chất lượng mô hình.
 - **Phân tích chi phí và giả định**: So với hai chiến lược ngây thơ **Duyệt tất cả** (`150.400`) và **Từ chối tất cả** (`104.980`), mô hình mặc định (`Stacking Ensemble`) có tổng thiệt hại `53.025` (giảm `49,49%`). Lưu ý: con số này tính tại ngưỡng nhị phân `t_approve` (coi mọi hồ sơ có `PD ≥ t_approve`, kể cả vùng `REVIEW`, như bị từ chối khi chưa có quyết định của con người), chưa cộng chi phí nhân sự thẩm định và tỷ lệ `100 : 5` là giả định mô phỏng.
 
-![Hình 1: Đường cong ROC và Precision-Recall trên tập Validation](outputs/roc_pr_validation.png)
+![Hình 1: Đường cong ROC và Precision-Recall trên tập Validation](../outputs/roc_pr_validation.png)
 
-![Hình 2: Biểu đồ Calibration trên tập Test](outputs/calibration_test.png)
+![Hình 2: Biểu đồ Calibration trên tập Test](../outputs/calibration_test.png)
 
-![Hình 3: Giải thích mức độ ảnh hưởng các đặc trưng bằng SHAP](outputs/shap_summary.png)
+![Hình 3: Giải thích mức độ ảnh hưởng các đặc trưng bằng SHAP](../outputs/shap_summary.png)
 
 ---
 
@@ -350,18 +361,19 @@ Khi `0 ∉ CI_95%(Δ)`, ta đủ bằng chứng bác bỏ giả thuyết không 
 
 ```mermaid
 flowchart LR
-    UI["Giao diện Web (static/index.html)"] -->|"POST /predict"| API["FastAPI Server (main.py)"]
-    API -->|"Tiền xử lý"| PREP["preprocessing.py"]
-    PREP -->|"Dự đoán & Calibration"| PKL["credit_model.pkl (8 mô hình)"]
-    PKL -->|"Giải thích rủi ro"| SHAP["TreeSHAP / Đóng góp tuyến tính"]
-    API -->|"Lưu lịch sử & hàng chờ REVIEW"| DB["SQLite (outputs/history.db)"]
+    UI["Giao diện Web (static/index.html)"] -->|"POST /predict"| API["FastAPI Router (app/api/routes.py)"]
+    API -->|"Điều phối dự đoán"| SVC["ML Service (app/ml/service.py)"]
+    SVC -->|"Tiền xử lý"| PREP["app/ml/preprocessing.py"]
+    PREP -->|"Dự đoán & Calibration"| PKL["outputs/credit_model.pkl (8 mô hình)"]
+    SVC -->|"Giải thích rủi ro"| SHAP["app/ml/explainer.py (SHAP)"]
+    API -->|"Lưu lịch sử & hàng chờ REVIEW"| DB["app/database.py → outputs/history.db"]
     UI -->|"GET /reviews, POST /reviews/{id}"| API
     UI -->|"GET /history, GET /comparison"| API
 ```
 
-- **Backend (`main.py`)**: FastAPI nạp model một lần qua `lifespan`, kiểm tra dữ liệu bằng `Pydantic`, trả kèm `explanationMethod` nêu rõ phương pháp giải thích của từng mô hình.
+- **Kiến trúc Backend phân tầng (`app/` & `main.py`)**: Tách biệt rõ tầng cấu hình (`app/config.py`), kiểm tra dữ liệu (`app/schemas.py`), truy xuất SQLite (`app/database.py`), suy luận ML & giải thích SHAP (`app/ml/preprocessing.py`, `app/ml/explainer.py`, `app/ml/service.py`), và định tuyến REST API (`app/api/routes.py`); kèm bộ kiểm thử tự động `tests/test_api.py` và script huấn luyện `scripts/train.py`.
 - **Lưu trữ & Quy trình `REVIEW` (`SQLite`)**: Lưu tự động mọi lượt chấm vào `outputs/history.db`; các hồ sơ `REVIEW` chuyển vào trạng thái `PENDING_REVIEW` để cán bộ tín dụng nhập tên, ghi chú thẩm định và chốt `APPROVED_MANUAL` / `REJECTED_MANUAL`.
-- **Docker (`Dockerfile`)**: Đóng gói trên `python:3.11-slim` (cài `libgomp1` cho LightGBM), gắn volume `-v ${PWD}/outputs:/app/outputs` để lưu bền vững dữ liệu SQLite.
+- **Docker & Docker Compose (`Dockerfile`, `docker-compose.yml`)**: Đóng gói trên `python:3.11-slim` (cài `libgomp1` cho LightGBM), khởi chạy gọn 1 lệnh `docker compose up -d` với volume `./outputs:/app/outputs` lưu bền vững dữ liệu SQLite.
 
 ---
 
@@ -370,6 +382,7 @@ flowchart LR
 1. **Hạn chế hiện tại**:
    - **Xử lý mã `96/98` trong tiền xử lý**: Trong tập gốc có `269` hồ sơ mang mã `96/98` ở các cột trễ hạn với tỷ lệ vỡ nợ thực tế rất cao (`~54,6%`, so với `~6,6%` ở phần còn lại). Việc che các mã này thành `NaN` rồi điền trung vị (`0`) trong `prepare()` làm mất tín hiệu rủi ro mạnh này (giữ nguyên mã hoặc tách thành biến cờ `HasCode96_98` có thể cải thiện `PR-AUC`).
    - Thử nghiệm mới thực hiện trên **1 lần chia dữ liệu cố định (`SEED = 42`)** của bộ dữ liệu Mỹ năm 2011; các siêu tham số mô hình đặt cố định (`TUNE_XGB = False`), chưa thực hiện tuning hệ thống bằng Nested CV hay Repeated Stratified K-Fold.
+   - **Độ nhạy theo phiên bản thư viện**: Kết quả của các mô hình GBDT và Ensemble phụ thuộc nhẹ vào phiên bản thư viện cài đặt (đã ghim cứng bằng `==` trong `requirements.txt`, với `xgboost==3.2.0`, `lightgbm==4.7.0`, `catboost==1.2.10`). Khi chạy lại trên phiên bản khác, `PR-AUC` có thể dao động khoảng `~0,001` và thứ tự mô hình mặc định giữa `Stacking Ensemble` với `CreditHybridNet` có thể đảo chiều, do chênh lệch `Val PR-AUC` giữa hai mô hình chỉ là `0,0003` (`0,4002` so với `0,3999`).
    - Giải thích SHAP cho mô hình Ensemble hiện là xấp xỉ qua thành phần `XGBoost`; còn `Logistic Regression` dùng đóng góp tuyến tính interventional theo mốc `z = 0`.
    - Ngưỡng `t_reject` hiện mang tính heuristic, chưa tối ưu Bayes bằng hàm chi phí đầy đủ cho 3 hành động (tính thêm chi phí nhân sự và sai số thẩm định thủ công).
 2. **Hướng phát triển**:

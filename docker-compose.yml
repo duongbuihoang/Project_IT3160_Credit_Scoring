@@ -1,0 +1,14 @@
+services:
+  credit-scoring-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: credit-scoring-web:latest
+    container_name: credit-app
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./outputs:/app/outputs
+    environment:
+      - PORT=8000
+    restart: unless-stopped

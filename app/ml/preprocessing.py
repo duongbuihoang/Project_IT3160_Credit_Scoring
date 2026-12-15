@@ -1,4 +1,6 @@
-"""Shared preprocessing and custom hybrid estimator for Credit Scoring."""
+"""Shared preprocessing transformers and custom CreditHybridNet estimator."""
+
+import sys
 
 from catboost import CatBoostClassifier
 from lightgbm import LGBMClassifier
@@ -85,7 +87,7 @@ def prepare(
     for c in LATE_COLS:
         d[c] = d[c].astype(float)
         if mask_error_codes:
-            # 96 / 98 in raw training data are data-entry error codes, not real counts.
+            # 96 / 98 in raw training data are special bureau codes masked during training.
             d[c] = d[c].mask(d[c] >= 90)
 
     d["MonthlyIncome_missing"] = d["MonthlyIncome"].isna().astype(int)
@@ -277,3 +279,7 @@ def transform_only(pipe, X_raw: pd.DataFrame, features: list[str] | None = None)
     if isinstance(Xt, pd.DataFrame):
         return Xt
     return pd.DataFrame(np.asarray(Xt), columns=features)
+
+
+# Backward-compatibility alias so existing credit_model.pkl serialized under 'preprocessing' loads seamlessly.
+sys.modules.setdefault("preprocessing", sys.modules[__name__])

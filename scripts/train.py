@@ -8,8 +8,13 @@ Quy trình đánh giá:
 
 import json
 from pathlib import Path
+import sys
 import time
 import zipfile
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from catboost import CatBoostClassifier
 from imblearn.pipeline import Pipeline as ImbPipeline
@@ -34,7 +39,13 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 from xgboost import XGBClassifier
 
-from preprocessing import CleanTransformer, DomainFeatureTransformer, UncertaintyHybridEstimator, prepare
+from app.config import DATA_CSV_PATH, DATA_DIR, DATA_ZIP_PATH, OUTPUTS_DIR
+from app.ml.preprocessing import (
+    CleanTransformer,
+    DomainFeatureTransformer,
+    UncertaintyHybridEstimator,
+    prepare,
+)
 
 SEED = 42
 TARGET = "SeriousDlqin2yrs"
@@ -45,19 +56,27 @@ N_BOOTSTRAP = 2000
 
 PROPOSED_NAME = "CreditHybridNet (Đề xuất)"
 
-DATA_ZIP = Path("cs-training.csv.zip")
-DATA_CSV = Path("cs-training.csv")
-OUT_DIR = Path("outputs")
-OUT_DIR.mkdir(exist_ok=True)
+OUT_DIR = OUTPUTS_DIR
+OUT_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def load_dataset() -> pd.DataFrame:
-    if not DATA_CSV.exists():
-        if not DATA_ZIP.exists():
-            raise FileNotFoundError("Neither cs-training.csv nor cs-training.csv.zip was found.")
-        with zipfile.ZipFile(DATA_ZIP, "r") as zf:
-            zf.extractall(".")
-    df = pd.read_csv(DATA_CSV)
+    csv_candidates = [DATA_CSV_PATH, PROJECT_ROOT / "cs-training.csv"]
+    zip_candidates = [DATA_ZIP_PATH, PROJECT_ROOT / "cs-training.csv.zip"]
+
+    csv_path = next((p for p in csv_candidates if p.exists()), None)
+    if csv_path is None:
+        zip_path = next((p for p in zip_candidates if p.exists()), None)
+        if zip_path is None:
+            raise FileNotFoundError(
+                "Neither cs-training.csv nor cs-training.csv.zip was found in data/ or project root."
+            )
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            zf.extractall(DATA_DIR)
+        csv_path = DATA_CSV_PATH
+
+    df = pd.read_csv(csv_path)
     return df.loc[:, ~df.columns.str.startswith("Unnamed")]
 
 
@@ -79,7 +98,7 @@ def total_cost(y_true, p, t):
 
 
 def make_xgb():
-    # Cấu hình siêu tham số đặt cố định (không chạy tuning trong train.py)
+    # Cấu hình siêu tham số đặt cố định (không chạy tuning trong scripts/train.py)
     return XGBClassifier(
         n_estimators=600,
         learning_rate=0.02,
@@ -342,7 +361,6 @@ def main():
         test_preds[spec["name"]] = res["p_test_raw"]
         log(spec["name"], res["metrics"])
 
-    # ---- CreditHybridNet: full + per-feature ablation ----
     print("\nAblation CreditHybridNet (chọn giữa bản đầy đủ và bản không có 3 đặc trưng theo PR-AUC Validation):")
     candidates = []
     for cand in build_proposed_candidates():
@@ -392,7 +410,6 @@ def main():
         },
     ]
 
-    # ---- Bootstrap 95% CI on Test ----
     print(f"\nBootstrap {N_BOOTSTRAP} lần trên tập Test...")
     ci, pairwise = bootstrap_ci(yt, test_preds)
     for row in comparison_rows:
