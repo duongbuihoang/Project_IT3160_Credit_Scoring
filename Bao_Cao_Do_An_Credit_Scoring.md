@@ -221,7 +221,7 @@ $$
   Với `C_FN = 100` và `C_FP = 5`, ngưỡng lý thuyết cho bài toán 2 quyết định là:
 
 $$
-t_{\text{theory}}^{\ast} = \frac{5}{5 + 100} = \frac{1}{21} \approx 0.0476 \;(4.76\%)
+t_{\text{theory}}^{\ast} = \frac{5}{5 + 100} = \frac{1}{21} \approx 0.0476
 $$
 
   Trong thực nghiệm trên tập Validation, ta tối thiểu hóa hàm chi phí nhị phân:
@@ -233,7 +233,7 @@ $$
   Nghiệm thực nghiệm thu được cho mô hình mặc định (`Stacking Ensemble`) là **`t_approve = 0,0473` (4,73%)**. Trong khi đó, ngưỡng trên của vùng thẩm định thủ công:
 
 $$
-t_{\text{reject}} = \min(3\,t_{\text{approve}},\, 0.99) = 0.1419 \;(14.19\%)
+t_{\text{reject}} = \min(3\,t_{\text{approve}},\, 0.99) = 0.1419
 $$
 
   là **quy tắc heuristic thiết kế phân luồng** (không suy ra từ Định lý Bayes 4.2). Hàm chi phí trong `train.py` vẫn tính trên quyết định nhị phân tại `t_approve` (coi mọi hồ sơ có `PD ≥ t_approve`, kể cả vùng `REVIEW`, như bị từ chối). Để chứng minh chính sách 3 vùng tối ưu Bayes thực thụ, cần mô hình hóa thêm chi phí nhân sự thẩm định và xác suất cán bộ tín dụng ra quyết định đúng/sai.
@@ -278,17 +278,17 @@ $$
 $$
 
 $$
-\text{Recall@20\%} = \frac{\sum_{i=1}^{\lfloor 0.2 N \rfloor} y_{\pi(i)}}{\sum_{i=1}^{N} y_i}
+\text{Recall@0.20} = \frac{\sum_{i=1}^{\lfloor 0.2 N \rfloor} y_{\pi(i)}}{\sum_{i=1}^{N} y_i}
 $$
 
-*(Với mức cơ sở ngẫu nhiên của `PR-AUC` là `π = 0,0668`, và $\pi(1), \dots, \pi(N)$ là thứ tự sắp xếp giảm dần theo điểm rủi ro.)*
+(Với mức cơ sở ngẫu nhiên của `PR-AUC` là `π = 0,0668`, và $\pi(1), \dots, \pi(N)$ là thứ tự sắp xếp giảm dần theo điểm rủi ro.)
 
 **3. Kiểm định Khoảng tin cậy & So sánh cặp bằng Paired Percentile Bootstrap (`B = 2.000`):**
 
 Ở mỗi vòng $b = 1, \dots, 2000$, lấy mẫu ngẫu nhiên **có hoàn lại** đúng `N = 22.500` chỉ số từ tập Test (dùng chung một bộ chỉ số cho mọi mô hình để giảm phương sai so sánh cặp):
 
 $$
-\text{CI}_{95\%}(\theta_m) = \big[\theta_{m,(2.5\%)}^{\ast},\, \theta_{m,(97.5\%)}^{\ast}\big], \qquad \Delta^{(b)} = \theta_A^{\ast(b)} - \theta_B^{\ast(b)}, \qquad \text{CI}_{95\%}(\Delta) = \big[\Delta_{(2.5\%)}^{\ast},\, \Delta_{(97.5\%)}^{\ast}\big]
+\text{CI}_{0.95}(\theta_m) = [\theta_{m,(0.025)}^{\ast}, \theta_{m,(0.975)}^{\ast}], \qquad \Delta^{(b)} = \theta_A^{\ast(b)} - \theta_B^{\ast(b)}, \qquad \text{CI}_{0.95}(\Delta) = [\Delta_{(0.025)}^{\ast}, \Delta_{(0.975)}^{\ast}]
 $$
 
 Khi `0 ∉ CI_95%(Δ)`, ta đủ bằng chứng bác bỏ giả thuyết không ($H_0: \theta_A = \theta_B$) ở mức ý nghĩa `α = 0,05`. Ngược lại, khi `0 ∈ CI_95%(Δ)`, ta kết luận **chưa đủ bằng chứng bác bỏ giả thuyết bằng nhau** ở mức ý nghĩa 5% (không suy diễn thành chứng minh hai mô hình tương đương nhau).
