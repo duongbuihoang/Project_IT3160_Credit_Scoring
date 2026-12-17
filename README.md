@@ -53,7 +53,7 @@ Project_IT3160_Credit_Scoring/
   - [docs/Bao_Cao_Do_An_Credit_Scoring.md](docs/Bao_Cao_Do_An_Credit_Scoring.md) 
   - [docs/Bao_Cao_Do_An_Credit_Scoring.docx](docs/Bao_Cao_Do_An_Credit_Scoring.docx) 
   - [docs/Bao_Cao_Do_An_Credit_Scoring.pdf](docs/Bao_Cao_Do_An_Credit_Scoring.pdf)
-- **Slide bảo vệ đồ án (12 trang 16:9)**:
+- **Slide bảo vệ đồ án (13 trang 16:9)**:
   - [docs/Slide_Thuyet_Trinh_Credit_Scoring.pptx](docs/Slide_Thuyet_Trinh_Credit_Scoring.pptx) 
   - [docs/Slide_Thuyet_Trinh_Credit_Scoring.pdf](docs/Slide_Thuyet_Trinh_Credit_Scoring.pdf)
 
