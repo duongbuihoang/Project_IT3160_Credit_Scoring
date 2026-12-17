@@ -50,11 +50,11 @@ Project_IT3160_Credit_Scoring/
 
 ## Tài liệu Báo cáo & Slide Thuyết trình
 - **Báo cáo chi tiết**:
-  - [docs/Bao_Cao_Do_An_Credit_Scoring.md](docs/Bao_Cao_Do_An_Credit_Scoring.md) (Bản Markdown hiển thị công thức toán trên GitHub)
-  - [docs/Bao_Cao_Do_An_Credit_Scoring.docx](docs/Bao_Cao_Do_An_Credit_Scoring.docx) (Bản Microsoft Word)
-  - [docs/Bao_Cao_Do_An_Credit_Scoring.pdf](docs/Bao_Cao_Do_An_Credit_Scoring.pdf) (Bản PDF khổ A4 sẵn sàng in)
+  - [docs/Bao_Cao_Do_An_Credit_Scoring.md](docs/Bao_Cao_Do_An_Credit_Scoring.md) 
+  - [docs/Bao_Cao_Do_An_Credit_Scoring.docx](docs/Bao_Cao_Do_An_Credit_Scoring.docx) 
+  - [docs/Bao_Cao_Do_An_Credit_Scoring.pdf](docs/Bao_Cao_Do_An_Credit_Scoring.pdf)
 - **Slide bảo vệ đồ án (12 trang 16:9)**:
-  - [docs/Slide_Thuyet_Trinh_Credit_Scoring.pptx](docs/Slide_Thuyet_Trinh_Credit_Scoring.pptx) (Kèm lời dẫn thuyết trình trong phần Notes)
+  - [docs/Slide_Thuyet_Trinh_Credit_Scoring.pptx](docs/Slide_Thuyet_Trinh_Credit_Scoring.pptx) 
   - [docs/Slide_Thuyet_Trinh_Credit_Scoring.pdf](docs/Slide_Thuyet_Trinh_Credit_Scoring.pdf)
 
 ---
