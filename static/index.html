@@ -176,6 +176,7 @@
       color: #334155;
     }
     .tag.sota { background: #dbeafe; color: #1e40af; }
+    .tag.tfm { background: #ede9fe; color: #5b21b6; }
     .tag.best { background: var(--approve-bg); color: var(--approve-fg); }
 
     .pd-value { font-size: 2rem; font-weight: 700; margin: 10px 0 6px; }
@@ -412,7 +413,7 @@
 
     <section class="card">
       <div class="card-header">
-        <h2>So sánh mô hình trên tập Test: Baseline, GBDT hiện đại, Ensemble và mô hình đề xuất</h2>
+        <h2>So sánh 9 mô hình trên tập Test: Baseline, GBDT hiện đại, Ensemble, Đề xuất &amp; TabICLv2 (SOTA 2026)</h2>
       </div>
       <div class="table-wrap">
         <table>
@@ -592,18 +593,20 @@
         const data = await res.json();
         body.innerHTML = data.models.map(m => {
           const isBest = m.model === data.best_model;
-          const tagCls = isBest ? "tag best" : (m.category === "Baseline" ? "tag" : "tag sota");
+          const isTfm = Boolean(m.benchmark_only) || m.category === "Foundation Model 2026";
+          const tagCls = isBest ? "tag best" : (isTfm ? "tag tfm" : (m.category === "Baseline" ? "tag" : "tag sota"));
           const ci = (v, c) => c ? `${v.toFixed(4)} <span class="hint">[${c[0].toFixed(3)}–${c[1].toFixed(3)}]</span>` : v.toFixed(4);
+          const timeText = isTfm ? `${m.train_sec}s <span class="hint">(GPU)</span>` : `${m.train_sec}s`;
           return `
             <tr>
-              <td><strong>${m.model}</strong> ${isBest ? '<span class="tag best">Best</span>' : ""}</td>
+              <td><strong>${m.model}</strong> ${isBest ? '<span class="tag best">Best</span>' : ""} ${isTfm ? '<span class="tag tfm">Colab GPU</span>' : ""}</td>
               <td><span class="${tagCls}">${m.category}</span></td>
               <td>${ci(m.roc_auc, m.roc_auc_ci)}</td>
               <td><strong>${ci(m.pr_auc, m.pr_auc_ci)}</strong></td>
               <td>${m.ks.toFixed(4)}</td>
               <td>${(m.recall_at_20 * 100).toFixed(1)}%</td>
               <td>${m.cost.toLocaleString()}</td>
-              <td>${m.train_sec}s</td>
+              <td>${timeText}</td>
             </tr>
           `;
         }).join("");

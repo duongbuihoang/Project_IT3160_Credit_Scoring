@@ -145,7 +145,8 @@ class CreditScoringSystemTests(unittest.TestCase):
         comp_data = routes.comparison()
         self.assertIn("best_model", summary_data)
         self.assertEqual(comp_data["n_bootstrap"], 2000)
-        self.assertEqual(len(comp_data["models"]), 8)
+        self.assertEqual(len(comp_data["models"]), 9)
+        self.assertIn("TabICLv2 (SOTA 2026)", [m["model"] for m in comp_data["models"]])
 
 
 if __name__ == "__main__":

@@ -24,7 +24,7 @@ Trong hoạt động cấp tín dụng cá nhân, quyết định phê duyệt k
 ### 1.2. Mục tiêu đề tài
 1. Xây dựng quy trình Machine Learning chặt chẽ, chống rò rỉ dữ liệu (*data leakage*) để ước lượng **xác suất quá hạn nghiêm trọng trong 2 năm tới** (*default proxy* dựa trên sự kiện 90+ DPD).
 2. Hiệu chỉnh xác suất (*probability calibration*) bằng `IsotonicRegression` (kiểm chứng độc lập qua **Brier Score** và **Log-Loss**), chọn ngưỡng quyết định nhị phân $t_{\text{approve}}$ theo Lý thuyết Quyết định Bayes và thiết kế ngưỡng phân luồng vùng `REVIEW` ($t_{\text{reject}}$).
-3. Đối chứng có kiểm định thống kê (Paired Percentile Bootstrap 95% CI, **2.000 lần** lấy mẫu lại) giữa nhóm **Baseline cổ điển**, nhóm **GBDT hiện đại & Ensemble**, và kiến trúc đề xuất **`CreditHybridNet`** (kèm thí nghiệm Ablation từng đặc trưng trên tập Validation).
+3. Đối chứng **9 mô hình** có kiểm định thống kê (Paired Percentile Bootstrap 95% CI, **2.000 lần** lấy mẫu lại) giữa nhóm **Baseline cổ điển**, nhóm **GBDT hiện đại & Ensemble**, kiến trúc đề xuất **`CreditHybridNet`** (kèm thí nghiệm Ablation từng đặc trưng trên tập Validation), và mô hình nền tảng SOTA 2026 **`TabICLv2`** (chạy đối chứng trên Google Colab T4 GPU).
 4. Tích hợp giải thích mô hình (**SHAP**) và đóng gói thành hệ thống **Web + FastAPI + SQLite + Docker** hoàn chỉnh có quy trình *Human-in-the-loop* cho vùng `REVIEW`.
 
 ---
@@ -166,7 +166,7 @@ $$
   - **CatBoost**: xây cây đối xứng (*Oblivious / Symmetric Trees*), toàn bộ nút cùng tầng dùng chung một điều kiện chia, tạo đúng $2^D$ lá (`D = 6`), giúp hạn chế quá khớp (*overfitting*).
 
 > [!NOTE]
-> Trong khảo sát gần đây *Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison* (preprint: *Foundation Models for Credit Risk Prediction: A Game Changer?*, Baesens et al., `arXiv:2605.18147`, 2026), các mô hình nền tảng bảng thế hệ mới như `TabPFN-3` và `TabICLv2` có thể xử lý tới quy mô ~1 triệu dòng trên GPU (bao gồm bộ *Give Me Some Credit*). Đồ án này không triển khai các mô hình TFM đó do lựa chọn phạm vi thực nghiệm gọn nhẹ, ưu tiên các mô hình GBDT và Ensemble có thể huấn luyện và suy luận thời gian thực trên CPU phổ thông.
+> Trong khảo sát gần đây *Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison* (preprint: *Foundation Models for Credit Risk Prediction: A Game Changer?*, Baesens et al., `arXiv:2605.18147`, 2026), các mô hình nền tảng bảng thế hệ mới như `TabPFN-3` và `TabICLv2` (Qu et al., `arXiv:2602.11139`, 2026) có thể xử lý tới quy mô ~1 triệu dòng trên GPU (bao gồm bộ *Give Me Some Credit*). Đồ án này **đã chạy thực nghiệm đối chứng trực tiếp `TabICLv2`** qua `scripts/colab_tabicl_benchmark.py` trên Google Colab T4 GPU với đầy đủ `104.999` dòng Train (`n_estimators=8`, cùng `SEED=42` và `CleanTransformer`), kết quả chi tiết tại Bảng 5.3; trong khi hệ thống Web Production ưu tiên đóng gói 8 mô hình GBDT/Ensemble chạy thời gian thực trên CPU phổ thông.
 
 ### 3.3. Kiến trúc đề xuất `CreditHybridNet` và Động cơ của Logistic Stacking trong không gian Log-Odds
 
@@ -241,7 +241,7 @@ $$
 \text{TotalCost}(t) = C_{\text{FN}} \sum_{i \in \mathcal{D}_{\text{val}}} \mathbb{I}(\hat{p}_i < t \land y_i = 1) + C_{\text{FP}} \sum_{i \in \mathcal{D}_{\text{val}}} \mathbb{I}(\hat{p}_i \ge t \land y_i = 0)
 $$
 
-  Nghiệm thực nghiệm thu được cho mô hình mặc định (`Stacking Ensemble`) là **`t_approve = 0,0473` (4,73%)** *(trên toàn bộ 8 mô hình, `t_approve` thực nghiệm dao động trong khoảng `0,0299–0,0473`, tức quanh `0,03–0,05`, gần giá trị lý thuyết `1/21 ≈ 0,0476`)*. Trong khi đó, ngưỡng trên của vùng thẩm định thủ công:
+  Nghiệm thực nghiệm thu được cho mô hình mặc định (`Stacking Ensemble`) là **`t_approve = 0,0473` (4,73%)** *(trên toàn bộ 9 mô hình, `t_approve` thực nghiệm dao động trong khoảng `0,0299–0,0473`, bao gồm `TabICLv2` tại `0,0423`, tức quanh `0,03–0,05`, gần giá trị lý thuyết `1/21 ≈ 0,0476`)*. Trong khi đó, ngưỡng trên của vùng thẩm định thủ công:
 
 $$
 t_{\text{reject}} = \min(3\,t_{\text{approve}},\, 0.99) = 0.1419
@@ -329,11 +329,14 @@ Khi `0 ∉ CI_95%(Δ)`, ta đủ bằng chứng bác bỏ giả thuyết không 
 | **CatBoost** | GBDT hiện đại | 0.3995 | 0.8663 [0.8565–0.8759] | **0.4027** [0.3763–0.4295] | 0.5756 | 73.1% | 0.04896 → 0.04899 | 0.17720 → 0.17772 | 53,140 |
 | **Stacking Ensemble** *(mặc định)* | Ensemble | **0.4002** | **0.8664** [0.8567–0.8760] | 0.4020 [0.3758–0.4297] | 0.5776 | 73.3% | 0.05067 → 0.04903 | 0.18834 → **0.17727** | 53,025 |
 | **`CreditHybridNet` (Đề xuất)** | Đề xuất | 0.3999 | 0.8661 [0.8565–0.8759] | 0.4019 [0.3758–0.4292] | 0.5749 | 73.5% | **0.04898 → 0.04896** | **0.17721 → 0.17727** | 53,120 |
-| **LightGBM** | GBDT hiện đại | 0.3992 | 0.8650 [0.8554–0.8747] | 0.4007 [0.3746–0.4277] | 0.5764 | **73.5%** | 0.04905 → 0.04902 | 0.17758 → 0.17742 | **52,215** |
-| **XGBoost** | GBDT hiện đại | 0.3972 | 0.8657 [0.8560–0.8753] | 0.3989 [0.3727–0.4259] | **0.5783** | 72.9% | 0.04904 → 0.04908 | 0.17742 → 0.17769 | 53,015 |
+| **LightGBM** | GBDT hiện đại | 0.3992 | 0.8650 [0.8554–0.8747] | 0.4007 [0.3746–0.4277] | 0.5764 | 73.5% | 0.04905 → 0.04902 | 0.17758 → 0.17742 | **52,215** |
+| **XGBoost** | GBDT hiện đại | 0.3972 | 0.8657 [0.8560–0.8753] | 0.3989 [0.3727–0.4259] | 0.5783 | 72.9% | 0.04904 → 0.04908 | 0.17742 → 0.17769 | 53,015 |
+| **TabICLv2 (SOTA 2026)** | Foundation Model 2026 | 0.3986 | 0.8657 [0.8560–0.8754] | 0.3958 [0.3696–0.4225] | **0.5798** | **73.7%** | 0.04937 → 0.04932 | 0.17931 → 0.17843 | 53,610 |
 | Random Forest | Baseline | 0.3913 | 0.8592 [0.8490–0.8693] | 0.3893 [0.3636–0.4158] | 0.5690 | 72.4% | 0.10328 → 0.04955 | 0.33847 → 0.18090 | 54,835 |
 | Logistic Regression | Baseline | 0.3728 | 0.8493 [0.8388–0.8601] | 0.3788 [0.3529–0.4050] | 0.5406 | 69.3% | 0.05084 → 0.05037 | 0.18665 → 0.18497 | 58,065 |
 | Decision Tree | Baseline | 0.3652 | 0.8520 [0.8414–0.8628] | 0.3661 [0.3408–0.3916] | 0.5557 | 71.3% | 0.14665 → 0.05005 | 0.45731 → 0.18259 | 55,690 |
+
+*(Ghi chú triển khai `TabICLv2`: chạy đối chứng trên Google Colab T4 GPU với toàn bộ `104.999` dòng Train trong context, `n_estimators = 8`, mất `2.775,1s ≈ 46,3 phút` trên cùng tập chia `SEED=42` và `CleanTransformer(cap_q=0.99)`; không đóng gói vào bundle CPU của Web.)*
 
 ### 5.4. Kết quả kiểm định cặp (2.000 lần Bootstrap) & Phân tích chi phí
 - **So với cả 3 mô hình Baseline**: Khoảng tin cậy 95% của hiệu số `PR-AUC` và `ROC-AUC` đều **dương hoàn toàn** (`0 ∉ CI_95%(Δ)`), cho thấy `CreditHybridNet` vượt có ý nghĩa thống kê ở mức 5%:
@@ -348,6 +351,7 @@ Khi `0 ∉ CI_95%(Δ)`, ta đủ bằng chứng bác bỏ giả thuyết không 
 
   *Kết luận chuẩn mực*: Kết quả *paired bootstrap* **chưa cung cấp đủ bằng chứng** để khẳng định `CreditHybridNet` vượt trội hơn hoặc kém hơn các mô hình GBDT hiện đại và `Stacking Ensemble` ở mức ý nghĩa 5%. Các kết quả cho thấy hiệu năng của 5 mô hình này khá gần nhau trên tập Test (`ROC-AUC` quanh `0,8650–0,8664`). Lưu ý thêm rằng tỷ lệ hồ sơ rơi vào vùng `REVIEW` của từng mô hình (trường `review_rate` trong `model_comparison.json`) phụ thuộc trực tiếp vào `t_approve` chọn trên lưới 200 điểm — nơi đường chi phí thực nghiệm gần như phẳng quanh ngưỡng tối ưu và hàm `IsotonicRegression` có dạng bậc thang — nên sự khác biệt giữa các mô hình ở chỉ số này không phản ánh chất lượng mô hình.
 - **Phân tích chi phí và giả định**: So với hai chiến lược ngây thơ **Duyệt tất cả** (`150.400`) và **Từ chối tất cả** (`104.980`), mô hình mặc định (`Stacking Ensemble`) có tổng thiệt hại `53.025` (giảm `49,49%`). Lưu ý: con số này tính tại ngưỡng nhị phân `t_approve` (coi mọi hồ sơ có `PD ≥ t_approve`, kể cả vùng `REVIEW`, như bị từ chối khi chưa có quyết định của con người), chưa cộng chi phí nhân sự thẩm định và tỷ lệ `100 : 5` là giả định mô phỏng.
+- **Đối chứng với `TabICLv2` (Tabular Foundation Model — SOTA 2026)**: Trên cùng tập chia `SEED=42` và tiền xử lý `CleanTransformer` (`104.999` dòng Train, chạy trên Google Colab T4 GPU với `n_estimators=8`), `TabICLv2` đạt `ROC-AUC = 0,8657 [0,8560–0,8754]` ngang nhóm dẫn đầu, đạt **`KS = 0,5798`** và **`Recall@20% = 73,74%`** cao nhất toàn bảng, đồng thời có xác suất thô hiệu chỉnh khá tốt sẵn (`Brier: 0,04937 → 0,04932`). Tuy nhiên, `PR-AUC = 0,3958 [0,3696–0,4225]` và chi phí `53.610` hơi kém hơn nhóm GBDT/Ensemble (`PR-AUC 0,4007–0,4027`, chi phí `52.215–53.140`, KTC 95% giao nhau rộng; không tính paired `Δ` CI vì đối chứng từ đầu ra tổng hợp trên Colab), đồng thời thời gian thực thi mất **`2.775,1s (~46,3 phút)` trên T4 GPU** so với `4,7–82,7s` trên CPU của nhóm GBDT/Ensemble. Nhận định này khớp với kết luận thực nghiệm của Baesens et al. (2026, `arXiv:2605.18147`): ở quy mô dữ liệu bảng lớn (~150k hồ sơ), GBDT/Ensemble vẫn rất cạnh tranh và tối ưu hơn nhiều về tốc độ triển khai production.
 
 ![Hình 1: Đường cong ROC và Precision-Recall trên tập Validation](../outputs/roc_pr_validation.png)
 
@@ -386,16 +390,17 @@ flowchart LR
    - Giải thích SHAP cho mô hình Ensemble hiện là xấp xỉ qua thành phần `XGBoost`; còn `Logistic Regression` dùng đóng góp tuyến tính interventional theo mốc `z = 0`.
    - Ngưỡng `t_reject` hiện mang tính heuristic, chưa tối ưu Bayes bằng hàm chi phí đầy đủ cho 3 hành động (tính thêm chi phí nhân sự và sai số thẩm định thủ công).
 2. **Hướng phát triển**:
-   - Mở rộng thực nghiệm sang *Tabular Foundation Models* (`TabPFN-3`, `TabICLv2`) trên hạ tầng GPU để đối chứng trực tiếp với GBDT.
+   - Mở rộng thêm *Tabular Foundation Models* (`TabPFN-3`) bên cạnh `TabICLv2` và nghiên cứu chưng cất tri thức (*knowledge distillation*) sang mô hình cây nhẹ nhằm giữ tốc độ suy luận thời gian thực trên CPU.
    - Xây dựng hàm chi phí 3 hành động cho vùng `REVIEW` và bổ sung theo dõi dịch chuyển phân phối (*PSI*).
 
 ---
 
 ## Tài liệu tham khảo
-1. Baesens, B., Goethals, A., Lessmann, S., et al. (2026). *Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison* (preprint: *Foundation Models for Credit Risk Prediction: A Game Changer?*). arXiv:2605.18147.
-2. Chen, T., & Guestrin, C. (2016). *XGBoost: A Scalable Tree Boosting System*. KDD.
-3. Elkan, C. (2001). *The Foundations of Cost-Sensitive Learning*. IJCAI.
-4. Lundberg, S. M., & Lee, S.-I. (2017). *A Unified Approach to Interpreting Model Predictions*. NeurIPS.
-5. Shapley, L. S. (1953). *A Value for n-Person Games*. Contributions to the Theory of Games.
-6. *Advanced User Credit Risk Prediction Model using LightGBM, XGBoost and Tabnet with SMOTEENN* (08/2024). arXiv:2408.03497.
-7. Kaggle Competition (2011). *Give Me Some Credit*.
+1. Baesens, B., Goethals, A., Lessmann, S., et al. (2026). *Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison* (preprint: *Foundation Models for Credit Risk Prediction: A Game Changer?*). arXiv:2605.18147 — https://arxiv.org/abs/2605.18147
+2. Qu, J., Holzmüller, D., Varoquaux, G., & Le Morvan, M. (2026). *TabICLv2: A better, faster, scalable, and open tabular foundation model*. arXiv:2602.11139 — https://arxiv.org/abs/2602.11139
+3. Chen, T., & Guestrin, C. (2016). *XGBoost: A Scalable Tree Boosting System*. KDD — https://arxiv.org/abs/1603.02754
+4. Elkan, C. (2001). *The Foundations of Cost-Sensitive Learning*. IJCAI, pp. 973–978.
+5. Lundberg, S. M., & Lee, S.-I. (2017). *A Unified Approach to Interpreting Model Predictions*. NeurIPS — https://arxiv.org/abs/1705.07874
+6. Shapley, L. S. (1953). *A Value for n-Person Games*. Contributions to the Theory of Games, II, 307–317.
+7. *Advanced User Credit Risk Prediction Model using LightGBM, XGBoost and Tabnet with SMOTEENN* (08/2024). arXiv:2408.03497 — https://arxiv.org/abs/2408.03497
+8. Kaggle Competition (2011). *Give Me Some Credit* — https://www.kaggle.com/c/GiveMeSomeCredit

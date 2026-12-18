@@ -415,10 +415,21 @@ def main():
     for row in comparison_rows:
         row.update(ci[row["model"]])
 
-    comparison_rows.sort(key=lambda r: r["pr_auc"], reverse=True)
-    best_row = max(comparison_rows, key=lambda r: r["val_pr_auc"])
+    best_row = max([r for r in comparison_rows if not r.get("benchmark_only")], key=lambda r: r["val_pr_auc"])
     best_name = best_row["model"]
     best_bundle = model_bundles[best_name]
+
+    tabicl_path = OUT_DIR / "tabicl_colab_result.json"
+    if tabicl_path.exists():
+        tabicl_row = json.loads(tabicl_path.read_text(encoding="utf-8"))
+        tabicl_row.setdefault("train_sec", tabicl_row.get("elapsed_sec", 0.0))
+        tabicl_row.setdefault("t_reject", round(min(3.0 * tabicl_row.get("t_approve", 0.0476), 0.99), 4))
+        tabicl_row["device"] = tabicl_row.get("device_label", "Colab T4 GPU")
+        tabicl_row["benchmark_only"] = True
+        comparison_rows = [r for r in comparison_rows if r.get("model") != tabicl_row.get("model")]
+        comparison_rows.append(tabicl_row)
+
+    comparison_rows.sort(key=lambda r: r["pr_auc"], reverse=True)
 
     cost_approve_all = int(yt.sum()) * COST_FN
     cost_reject_all = int((yt == 0).sum()) * COST_FP
@@ -434,7 +445,8 @@ def main():
         "t_reject = 3 * t_approve là ngưỡng heuristic phân luồng vùng REVIEW (chưa mô hình hóa chi phí nhân sự thẩm định).",
         "Tiền xử lý (median, ngưỡng cắt 99%) trong OOF của Stacking Ensemble và CreditHybridNet được cô lập riêng theo từng fold.",
         "LightGBM, CatBoost (2017) là các GBDT hiện đại dùng làm benchmark trong nghiên cứu 2026; "
-        "project không triển khai Tabular Foundation Models (TabPFN-3, TabICLv2) để giữ phạm vi mô hình gọn nhẹ chạy CPU thời gian thực.",
+        "TabICLv2 (SOTA 2026, arXiv:2602.11139) đã được chạy đối chứng thực nghiệm trên Google Colab T4 GPU "
+        "(104.999 dòng Train, n_estimators=8, 2.775,1s ≈ 46,3 phút) trên cùng tập chia SEED=42 nhưng không đóng gói vào bundle CPU thời gian thực.",
         "Giải thích SHAP cho Stacking Ensemble và CreditHybridNet là xấp xỉ qua thành phần XGBoost bên trong; "
         "Logistic Regression dùng đóng góp tuyến tính theo mốc chuẩn hóa z = 0.",
         f"Thiết kế CreditHybridNet chọn theo PR-AUC Validation ({best_variant}); kết quả từ 1 lần chia dữ liệu và 1 seed.",
@@ -467,6 +479,11 @@ def main():
                 "title": "Tabular Foundation Models for Credit Risk Prediction: A Dedicated Review and Empirical Comparison (preprint: Foundation Models for Credit Risk Prediction: A Game Changer?)",
                 "venue": "arXiv:2605.18147 (2026)",
                 "note": "So sánh TabPFN-3, TabICLv2 với LightGBM, CatBoost, XGBoost và Logistic Regression cho PD/LGD.",
+            },
+            {
+                "title": "TabICLv2: A better, faster, scalable, and open tabular foundation model",
+                "venue": "arXiv:2602.11139 (2026)",
+                "note": "Mô hình nền tảng bảng mã nguồn mở thế hệ mới xử lý quy mô 100k+ dòng trên GPU.",
             },
             {
                 "title": "Advanced User Credit Risk Prediction Model using LightGBM, XGBoost and Tabnet with SMOTEENN",

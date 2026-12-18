@@ -1,0 +1,31 @@
+{
+  "model": "TabICLv2 (SOTA 2026)",
+  "category": "Foundation Model 2026",
+  "context_rows": 104999,
+  "n_estimators": 8,
+  "val_pr_auc": 0.3986,
+  "roc_auc": 0.8657,
+  "roc_auc_ci": [
+    0.856,
+    0.8754
+  ],
+  "pr_auc": 0.3958,
+  "pr_auc_ci": [
+    0.3696,
+    0.4225
+  ],
+  "ks": 0.5798,
+  "recall_at_20": 0.7374,
+  "brier_raw": 0.04937,
+  "brier_cal": 0.04932,
+  "logloss_raw": 0.17931,
+  "logloss_cal": 0.17843,
+  "cost": 53610,
+  "t_approve": 0.0423,
+  "t_reject": 0.1269,
+  "elapsed_sec": 2775.1,
+  "train_sec": 2775.1,
+  "device": "cuda",
+  "device_label": "Colab T4 GPU",
+  "benchmark_only": true
+}

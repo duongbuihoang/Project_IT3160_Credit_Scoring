@@ -13,6 +13,11 @@
       "note": "So sánh TabPFN-3, TabICLv2 với LightGBM, CatBoost, XGBoost và Logistic Regression cho PD/LGD."
     },
     {
+      "title": "TabICLv2: A better, faster, scalable, and open tabular foundation model",
+      "venue": "arXiv:2602.11139 (2026)",
+      "note": "Mô hình nền tảng bảng mã nguồn mở thế hệ mới xử lý quy mô 100k+ dòng trên GPU."
+    },
+    {
       "title": "Advanced User Credit Risk Prediction Model using LightGBM, XGBoost and Tabnet with SMOTEENN",
       "venue": "arXiv:2408.03497 (08/2024)",
       "note": "Kết hợp LightGBM, XGBoost và TabNet với SMOTEENN cho dữ liệu tín dụng mất cân bằng."
@@ -164,6 +169,35 @@
         0.3727,
         0.4259
       ]
+    },
+    {
+      "model": "TabICLv2 (SOTA 2026)",
+      "category": "Foundation Model 2026",
+      "context_rows": 104999,
+      "n_estimators": 8,
+      "val_pr_auc": 0.3986,
+      "roc_auc": 0.8657,
+      "pr_auc": 0.3958,
+      "ks": 0.5798,
+      "recall_at_20": 0.7374,
+      "brier_raw": 0.04937,
+      "brier_cal": 0.04932,
+      "logloss_raw": 0.17931,
+      "logloss_cal": 0.17843,
+      "cost": 53610,
+      "train_sec": 2775.1,
+      "t_approve": 0.0423,
+      "t_reject": 0.1269,
+      "roc_auc_ci": [
+        0.856,
+        0.8754
+      ],
+      "pr_auc_ci": [
+        0.3696,
+        0.4225
+      ],
+      "device": "Colab T4 GPU",
+      "benchmark_only": true
     },
     {
       "model": "Random Forest",
@@ -398,7 +432,7 @@
     "Khoảng tin cậy 95% tính bằng paired bootstrap 2000 lần trên tập Test (22.500 hồ sơ). So với nhóm GBDT hiện đại/Ensemble, chênh lệch PR-AUC của CreditHybridNet (Đề xuất) chưa đủ bằng chứng bác bỏ giả thuyết hiệu năng bằng nhau ở mức ý nghĩa 5%.",
     "Ngưỡng t_approve là nghiệm thực nghiệm bài toán chi phí 2 quyết định (COST_FN=100, COST_FP=5); t_reject = 3 * t_approve là ngưỡng heuristic phân luồng vùng REVIEW (chưa mô hình hóa chi phí nhân sự thẩm định).",
     "Tiền xử lý (median, ngưỡng cắt 99%) trong OOF của Stacking Ensemble và CreditHybridNet được cô lập riêng theo từng fold.",
-    "LightGBM, CatBoost (2017) là các GBDT hiện đại dùng làm benchmark trong nghiên cứu 2026; project không triển khai Tabular Foundation Models (TabPFN-3, TabICLv2) để giữ phạm vi mô hình gọn nhẹ chạy CPU thời gian thực.",
+    "LightGBM, CatBoost (2017) là các GBDT hiện đại dùng làm benchmark trong nghiên cứu 2026; TabICLv2 (SOTA 2026, arXiv:2602.11139) đã được chạy đối chứng thực nghiệm trên Google Colab T4 GPU (104.999 dòng Train, n_estimators=8, 2.775,1s ≈ 46,3 phút) trên cùng tập chia SEED=42 nhưng không đóng gói vào bundle CPU thời gian thực.",
     "Giải thích SHAP cho Stacking Ensemble và CreditHybridNet là xấp xỉ qua thành phần XGBoost bên trong; Logistic Regression dùng đóng góp tuyến tính theo mốc chuẩn hóa z = 0.",
     "Thiết kế CreditHybridNet chọn theo PR-AUC Validation (Hybrid + 3 đặc trưng tài chính (đầy đủ)); kết quả từ 1 lần chia dữ liệu và 1 seed."
   ]
