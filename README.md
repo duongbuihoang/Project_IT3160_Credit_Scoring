@@ -36,7 +36,8 @@ Project_IT3160_Credit_Scoring/
 ├── data/
 │   └── cs-training.csv.zip           # Bộ dữ liệu gốc Give Me Some Credit (150.000 hồ sơ)
 ├── notebooks/
-│   └── credit_scoring_prjAI.ipynb    # Notebook EDA, huấn luyện, calibration & biểu đồ SHAP
+│   ├── credit_scoring_prjAI.ipynb    # Notebook EDA, huấn luyện, calibration & biểu đồ SHAP
+│   └── tabiclv2_colab_benchmark.ipynb # Notebook chạy đối chứng TabICLv2 (SOTA 2026) trên Colab T4 GPU
 ├── outputs/                          # Model bundle (.pkl), kết quả JSON, biểu đồ PNG & SQLite DB
 ├── docs/                             # Báo cáo đồ án (.md, .docx, .pdf) & Slide bảo vệ (.pptx, .pdf)
 ├── tests/
